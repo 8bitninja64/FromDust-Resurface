@@ -30,7 +30,11 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `fromdust.fps` | `60` | Frame rate target, 30 (original) to 240. About 113 fps is reached at 120 in the god view. |
-| `fromdust.skip_intro_videos` | `true` | Skips the Ubisoft and Dolby logo videos: the title appears after about 11 s instead of 20. |
+| `fromdust.skip_intro` | `true` | Boots straight to the title screen (about 2 s): no logo videos, rating or Bink screens. |
+| `fromdust.skip_cinematics` | `false` | Skips every video cinematic. |
+| `fromdust.fast_forward_key` | `F6` | Hold to fast forward cinematics (and play). Any SDL key name; empty turns it off. |
+| `fromdust.fast_forward_button` | empty | Controller button for fast forward: `LS`, `RS` or `Back`. |
+| `fromdust.fast_forward_speed` | `4` | Fast forward speed, 1 to 16. |
 | `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |

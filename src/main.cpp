@@ -3,7 +3,13 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <rex/app/title_app.h>
 #include <rex/gpu/graphics_system.h>
+#include <rex/chrono.h>
 #include <rex/settings_registry.h>
+
+#include <rex/hid/input_system.h>
+#include <rex/hid/pad.h>
+
+#include <SDL3/SDL_keyboard.h>
 
 #include <chrono>
 #include <cstdio>
@@ -39,6 +45,58 @@ void LogFrameRate(std::stop_token stop, std::string path) {
       std::fclose(file);
     }
   }
+}
+
+// Guest clock control: boot straight to the title (fromdust.skip_intro) and the fast forward
+// key (fromdust.fast_forward_key / fast_forward_speed). Both use the SDK's guest time scale, which
+// the game's timers, video playback and its per-frame elapsed time all follow.
+//
+// Boot: the rating and Bink screens are timed pictures shown before and after the two logo
+// videos (which the video hook cuts to one frame). The clock runs 16x from launch until the
+// title asks for the save, or 1.5 s after the second video opened (by then the Bink screen is
+// over), or 30 s at most.
+void ControlClock(std::stop_token stop) {
+  const FromdustSettings& settings = GetFromdustSettings();
+  const auto start = std::chrono::steady_clock::now();
+  bool booting = settings.skip_intro.Get();
+  double applied = 1.0;
+  std::string key_name;
+  SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
+  while (!stop.stop_requested()) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    if (booting) {
+      const FromdustBootProgress boot = GetFromdustBootProgress();
+      const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+      if (boot.title_reached || (boot.boot_videos >= 2 && boot.seconds_since_boot_video > 1.5) || seconds > 30)
+        booting = false;
+    }
+    if (settings.fast_forward_key.Get() != key_name) {
+      key_name = settings.fast_forward_key.Get();
+      key = key_name.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(key_name.c_str());
+    }
+    bool held = false;
+    if (key != SDL_SCANCODE_UNKNOWN && SDL_GetKeyboardFocus()) {
+      int count = 0;
+      const bool* keys = SDL_GetKeyboardState(&count);
+      held = keys && key < count && keys[key];
+    }
+    if (!held) {
+      const std::string& button = settings.fast_forward_button.Get();
+      const uint16_t mask = button == "LS" ? rex::hid::kPadLeftThumb
+                            : button == "RS" ? rex::hid::kPadRightThumb
+                            : button == "Back" ? rex::hid::kPadBack
+                                               : 0;
+      if (rex::hid::IInputSystem* input = mask ? REX_INPUT() : nullptr) {
+        if (auto reading = input->GetState(0)) held = (reading->state.buttons & mask) != 0;
+      }
+    }
+    const double scale = booting ? 16.0 : held ? settings.fast_forward_speed.Get() : 1.0;
+    if (scale != applied) {
+      rex::Clock::SetGuestTimeScalar(scale);
+      applied = scale;
+    }
+  }
+  if (applied != 1.0) rex::Clock::SetGuestTimeScalar(1.0);
 }
 
 #if FROMDUST_SIM_AVX2
@@ -100,6 +158,7 @@ class FromdustApp : public rex::app::TitleApp {
   }
 
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
+    if (!clock_control_.joinable()) clock_control_ = std::jthread(ControlClock);
     if (const char* path = std::getenv("FROMDUST_FPS_LOG"); path && *path && !fps_log_.joinable())
       fps_log_ = std::jthread(LogFrameRate, std::string(path));
     return TitleApp::OnTitleLaunch(title);
@@ -107,12 +166,14 @@ class FromdustApp : public rex::app::TitleApp {
 
   void OnStop() override {
     fps_log_ = {};  // requests stop and joins
+    clock_control_ = {};
     TitleApp::OnStop();
   }
 
  private:
   rex::ScopeGuard fps_binding_;
   std::jthread fps_log_;
+  std::jthread clock_control_;
 };
 
 REX_TITLE_APP(FromdustApp)

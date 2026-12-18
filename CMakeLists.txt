@@ -30,6 +30,13 @@ endif ()
 
 rexglue_setup_target(fromdust)
 target_link_libraries(fromdust PRIVATE fromdust_common)
+# SDL3 (the SDK's shared copy) for the fast forward key in src/main.cpp.
+if (TARGET SDL3::SDL3)
+  target_link_libraries(fromdust PRIVATE SDL3::SDL3)
+else ()
+  find_package(SDL3 CONFIG REQUIRED)
+  target_link_libraries(fromdust PRIVATE SDL3::SDL3)
+endif ()
 
 # AVX2 (no FMA, so float results stay the same) for the terrain/water simulator,
 # whose vector loops limit the frame rate. On by default; src/main.cpp refuses to start

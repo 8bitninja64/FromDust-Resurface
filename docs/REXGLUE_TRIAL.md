@@ -488,6 +488,25 @@ on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and f
   game renders at a fixed 1024x600 with a 16:9 projection; real ultrawide needs the render size and
   the projection patched, and the HUD kept at 16:9.
 
+## Straight to the title, skip and fast forward cinematics (2026-12-19)
+
+- `fromdust.skip_intro` (default on; replaces `skip_intro_videos`): the two logo videos get frame
+  count 1 as before, and the rating and Bink screens, which are timed pictures, pass because the
+  guest clock runs 16x (`rex::Clock::SetGuestTimeScalar`) from launch until the title asks for the
+  save, 1.5 s after the second logo video opened, or 30 s at most. The scalar moves the game timers,
+  the vblank and its frame time together. Title after about 2 s (shots every 0.5 s: rating screen
+  for about 1 s, then the title); the save loads normally and a new game reaches Map 1.
+- `fromdust.skip_cinematics` (default off): every video after the title gets frame count 1. Map 1
+  opens with a 640x368, 150-frame video; with the option, play starts at once.
+- Fast forward: hold `fromdust.fast_forward_key` (default F6, an SDL key name, read with
+  `SDL_GetKeyboardState` while the window has focus) or `fromdust.fast_forward_button` (LS, RS or
+  Back, default off, pad 1) and the guest clock runs at `fromdust.fast_forward_speed` (default 4x,
+  1-16). Works for the in-engine cinematics, which are scripted on game time (the migration to
+  the next map, the map title card and narration): Map 3 title card to play in about 3 s instead
+  of about 12. It speeds up play too. The real speed is capped by the host: the title at 4x shows
+  about 175 fps instead of 60.
+- SDL3 is linked to the exe for the key read (the SDK ships `SDL3.lib` and stages the DLL).
+
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 
 With the terrain fixed, ReXGlue matches the reference video on every scene checked (title,

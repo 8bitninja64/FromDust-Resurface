@@ -12,8 +12,20 @@ class FromdustSettings final : public rex::SettingOwner {
   REX_SETTING(i32, fps, 60, "Frame rate target: 30 (original), 60, 120, 144 ... up to 240",
               rex::Range{30, 240});
 
-  // Skip the Ubisoft and Dolby logo videos at boot (src/fromdust_hooks.cpp).
-  REX_SETTING(bool, skip_intro_videos, true, "Skip the Ubisoft and Dolby logo videos at boot");
+  // Boot straight to the title: the logo videos end after one frame and the guest clock runs
+  // fast until the title shows, so the timed rating and Bink screens pass at once
+  // (src/fromdust_hooks.cpp).
+  REX_SETTING(bool, skip_intro, true, "Boot straight to the title screen, skipping all logos");
+
+  // Every story video (Bink) ends after its first frame.
+  REX_SETTING(bool, skip_cinematics, false, "Skip all video cinematics automatically");
+
+  // Hold this key to run the game faster: cinematics, videos, and play (src/main.cpp).
+  REX_SETTING(std::string, fast_forward_key, "F6",
+              "Hold to fast forward (an SDL key name such as F6, Left Ctrl or Y; empty = off)");
+  REX_SETTING(std::string, fast_forward_button, "",
+              "Controller button to hold for fast forward: LS or RS (stick press), Back; empty = off");
+  REX_SETTING(f64, fast_forward_speed, 4.0, "Fast forward speed factor", rex::Range{1.0, 16.0});
 
   // Cheat: every story map and every challenge is unlocked when the save loads. The game keeps
   // the unlocks in its save, so they stay after the next autosave even with the cheat off.
@@ -22,3 +34,11 @@ class FromdustSettings final : public rex::SettingOwner {
 };
 
 FromdustSettings& GetFromdustSettings();
+
+// Boot state for the clock control in src/main.cpp, from the video hook.
+struct FromdustBootProgress {
+  int boot_videos;                  // videos opened before the title (0 to 2)
+  double seconds_since_boot_video;  // host seconds since the last of them opened
+  bool title_reached;               // the title screen asked for the save
+};
+FromdustBootProgress GetFromdustBootProgress();

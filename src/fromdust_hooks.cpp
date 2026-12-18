@@ -146,26 +146,47 @@ REX_HOOK_RAW(sub_825C9B40) {
     }
 }
 
-// Option fromdust.skip_intro_videos: skip the Ubisoft and Dolby logo videos at boot.
+// Options fromdust.skip_intro and fromdust.skip_cinematics.
 //
 // The game opens its videos through BinkOpen (sub_82607B60, from the wrapper sub_822A7380). The
 // boot plays two before the title: the Ubisoft logo (179 frames) and the Dolby logo (119), both
-// 1280x720. Making the open fail leaves the boot on a black screen, so instead each of those two
+// 1280x720. Making the open fail leaves the game on a black screen, so instead a skipped video
 // gets a frame count of 1 (HBINK + 8) right after it opens: it shows one frame and the game moves
-// on as when a video ends. Only the first two videos, and only before the first save request (the
-// title screen), are touched; story cinematics play in full. The ESRB and Bink screens are
-// pictures, not videos, and still show. Boot to the title: about 11 s instead of 20.
+// on as when a video ends.
+// - skip_intro: the first two videos, before the title. The rating and Bink screens are timed
+//   pictures; src/main.cpp runs the guest clock fast through them (FromdustBootProgress).
+// - skip_cinematics: every later video.
+namespace {
+std::atomic<int> g_boot_videos{0};
+std::atomic<int64_t> g_last_boot_video_ms{0};
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+}  // namespace
+
+FromdustBootProgress GetFromdustBootProgress() {
+    return {g_boot_videos.load(), (NowMs() - g_last_boot_video_ms.load()) / 1000.0, g_title_reached.load()};
+}
+
 REX_EXTERN(__imp__sub_82607B60);
 
 REX_HOOK_RAW(sub_82607B60) {
     __imp__sub_82607B60(ctx, base);
-    static std::atomic<int> boot_videos{0};
     uint32_t bink = ctx.r3.u32;
-    if (!bink || g_title_reached.load() || boot_videos.fetch_add(1) >= 2) return;
-    if (!GetFromdustSettings().skip_intro_videos.Get()) return;
-    Store32(base, bink + 8, 1);
+    if (!bink) return;
+    const FromdustSettings& settings = GetFromdustSettings();
+    bool boot = !g_title_reached.load() && g_boot_videos.load() < 2;
+    if (boot) {
+        g_boot_videos.fetch_add(1);
+        g_last_boot_video_ms.store(NowMs());
+    }
+    if (boot ? !settings.skip_intro.Get() : !settings.skip_cinematics.Get()) return;
     if (FILE* log = SaveLog()) {
-        std::fprintf(log, "skip_intro_videos: boot video %u x %u skipped\n", Load32(base, bink), Load32(base, bink + 4));
+        std::fprintf(log, "%s: video %u x %u, %u frames, skipped\n", boot ? "skip_intro" : "skip_cinematics",
+                     Load32(base, bink), Load32(base, bink + 4), Load32(base, bink + 8));
         std::fflush(log);
     }
+    Store32(base, bink + 8, 1);
 }
