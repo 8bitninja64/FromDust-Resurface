@@ -180,6 +180,7 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `tools/drive.cpp` – input and screenshot driver (C++).
 - `tools/profile_dump.cpp`, `tools/profile_inflate_check.cpp`, `tools/profile_repack.cpp` - profile blob analysis (C++).
 - `tools/patch_resolve_clamp.cpp`, `tools/build_sdk.ps1`, `patches/rexglue-sdk-0.15.0-raw16.patch` – the patched SDK.
+- `tools/png_crop.cpp` – crops and enlarges a screenshot region for side-by-side checks (C++).
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
 
 ## Reference video (added 2026-12-18)
@@ -297,6 +298,30 @@ the original method. The game then takes the normal "loaded" path.
 
 `run.ps1` still starts each run from a fresh profile so runs are comparable; set
 `FROMDUST_KEEP_PROFILE=1` to keep the current one.
+
+## Resolution scale (2026-12-18)
+
+ReXGlue's own draw resolution scale works on From Dust with the patched SDK. Same route
+(`scripts/god5.txt`, 960x540 window, fresh profile) at three scales:
+
+```powershell
+./run.ps1 scale1 scripts/god5.txt
+./run.ps1 scale2 scripts/god5.txt --gpu.resolution_scale_x=2 --gpu.resolution_scale_y=2
+./run.ps1 scale3 scripts/god5.txt --gpu.resolution_scale_x=3 --gpu.resolution_scale_y=3
+```
+
+- All three reach the same god-view scene at the same script times; title, menus, the Map 1
+  intro and the tutorial look the same apart from sharpness.
+- No "reducing to NxN" warning in the log at 2x or 3x, so the requested scale was used
+  (warnings are logged; the window title does not show the scale).
+- 4x crops (`tools/png_crop.cpp`, `runs/scale*/zoom_*.png`, git-ignored) show the scale is in
+  effect: at 3x the rock texture, the tribe figures, the threshold light and the sea ripples
+  are clearly finer than at 1x, even after the downsample to the window.
+- Terrain (the 16_16 heightfield resolves the SDK patch touches), sea and shore are intact at
+  2x and 3x: no seams, holes, flat patches or offset edges.
+- Not measured yet: frame rate and GPU load at each scale, scales above 3x, and a large
+  window (test runs stay small). Output is downsampled into the 960x540 window, so this
+  checks correctness and supersampling, not native 1440p/4K presentation.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 
