@@ -1,0 +1,174 @@
+# ReXGlue trial for From Dust
+
+Branch `rexglue-trial` (orphan, worktree `..\From Dust ReXGlue`). Main, its working tree and its
+build folder were not touched. Dates: 2026-12-17/18.
+
+## Verdict in short
+
+- **Boots and plays**: all 7 XEX images recompile and load; title, menu, Map 1 intro
+  cinematic, the Breath sequence and the god-view tutorial all run, from the player's STFS
+  package directly. No hard blocker.
+- **God view is not washed out white** under ReXGlue. It is dark (Map 1 is a night scene,
+  confirmed by a Xenia Canary screenshot of the same tutorial step) with correct colours,
+  the tribe, the Breath trail, the tutorial panel and icons. So the white-out on main comes
+  from **our runtime**, not from the game's shaders or data.
+- **But ReXGlue's terrain is wrong too**: the landscape around the static rock meshes is a
+  flat plane, where Canary shows sand dunes, jagged rock ridges and a wavy sea. That is the
+  long-standing Xenia "missing terrain / missing ground textures" bug, which Canary fixed in
+  July 2026 and ReXGlue (forked from Xenia before that fix) still has. See "God view" below.
+- **Recommendation: keep ReXGlue as a reference only** (details at the end).
+
+## SDK
+
+- Version: **ReXGlue SDK v0.15.0** (latest release, 2026-12-13), prebuilt in
+  `D:\Game_Projects\Recomps\_Tools\rexglue-sdk-0.15.0`; source for reading at
+  `_Tools\rexglue-sdk-src` (tag v0.15.0, commit 0a5135f). No newer version was needed.
+- Licences: SDK libraries BSD-3-Clause (runtime derived from Xenia, BSD); the `rexglue` CLI
+  itself is GPL-2.0-or-later (it links binutils' ppc-dis). Generated code is ours.
+- Issues #602 (Partition1 guest paths) and #604 (function table overlapping the next module)
+  were filed about this very game and fixed in v0.12.0 (PRs #603, #605). Both fixes are used.
+- Compiler: the docs ask for Clang 22 on Windows; VS 2022 Build Tools' Clang 19.1.5 built
+  everything without problems. CMake 4.4.4, Ninja via the generated presets.
+
+## Commands
+
+```powershell
+# 1. project (run once; manifest is committed)
+rexglue init --project-name fromdust --xex-path "../From Dust Recomp/game/Default.xex" --game-root "../From Dust Recomp/game"
+rexglue init module ...   # x6, guest paths game:\<Name>.xex and game:\AInative\bin\dll\dustai.x360.f.xex
+# 2. codegen (11 s for all 7 images, ~150 MB in generated/, git-ignored)
+rexglue codegen fromdust_manifest.toml
+# 3. build (thin wrapper around the generated CMake presets)
+./build.ps1            # Release; REXGLUE_SDK overrides the SDK path
+# 4. run in a 960x540 window, drive it with a script, take window screenshots
+./run.ps1 <run name> scripts/god5.txt [--extra.setting=value ...]
+```
+
+`run.ps1` passes `--title.game_root=<STFS package>` (`$env:FROMDUST_GAME` overrides),
+`--ui.fullscreen=false --ui.resolution=960x540 --hid.mnk_mode=true`, and puts logs under
+`runs/<name>`. Input and screenshots come from `tools/drive.cpp` (C++/Win32, SendInput +
+`PrintWindow(PW_RENDERFULLCONTENT)` + WIC PNG); build line is at the top of the file.
+
+Game files stay in the main checkout (`game/` extracted XEXs for codegen, `from_Dust` STFS
+package for running). Nothing from the game and no generated code is in Git (`.gitignore`).
+
+## What was needed
+
+| Item | Detail |
+|---|---|
+| Images | Default 0x82000000 (size 0x6F0000), GalileoKernel 0x88100000, GalileoTexture 0x88300000, GalileoPathfind_9_9 0x88480000, GalileoSimulatorWater 0x88500000, GalileoSimulatorWater_9_9 0x89180000, dustai 0x8A000000 |
+| Function table | at image_base + image_size by default, size (code_size + 0x10000) * 2. Pathfind's default table (0x884E0000 + 0x32520) runs into SimulatorWater, so `function_table_base = 0x88600000` (the #604 fix) |
+| Codegen | no manual function sizes, entry points or jump-table hints needed; no validation errors; 2 warnings (bdzf at 8221C2A0/8221C2B0 branching out of the function to 8221C3D4) |
+| Functions | Default 22,429, dustai 22,940, GalileoKernel 1,004, SimWater 428, SimWater_9_9 399, Pathfind 333, Texture 320 = **47,853** (our XenonRecomp port: 49,145) |
+| License | `kernel.license_mask` defaults to 0, which runs the game as the XBLA trial ("Unlock full game" in the menu). `src/main.cpp` sets 1 at the title settings layer. The value must be decimal (`0xFFFFFFFF` is rejected). |
+| Trial profile blob | After runs in trial mode, the full game said "storage device contains a file that is corrupted". Cause: the title profile setting 0x63E83FFF written by the trial runs (`out/.../user/58410A91/profile/User/63E83FFF`). Moving it aside (kept in `runs/saved-trial-profile`) fixed it; the full game then shows the autosave notice and the full menu (Play, Memory of the Tribe, Leaderboards, Achievements, Help & Options, Exit). |
+| Input | keyboard reaches the game only with `--hid.mnk_mode=true` (Return = START, Space = A, Q = LT, L = X, WASD = left stick, arrows = right stick) |
+| Screenshots | the swap chain is sized by `--ui.resolution`; with the window at the same size `PrintWindow` captures exactly the game, and never another window |
+
+Harmless log noise: `no mount covers 'GalileoKernel.xex'` (etc.) for each module (they still
+load), `unimplemented: XGI 0x000B0071` (ReXGlue returns success; our runtime fails the
+request), one XMA unknown register write.
+
+## Runs
+
+`scripts/god5.txt`: title -> START -> menu -> (autosave notice) -> Play -> New story -> skip
+intro -> Map 1 cinematic (80 s) -> hold LT twice for the Breath sequence -> god-view tutorial,
+then shots every 10 s while closing panels with X. About 5 minutes per run.
+
+| Run | Settings | Result |
+|---|---|---|
+| full4 | defaults (D3D12) | title, menu, Map 1, god view, "The sea has destroyed our path" and "build a bridge of earth" tutorial steps |
+| rb1 | `--gpu.xenos.readback_resolve=full` | identical image |
+| vk1 | `--gpu.driver=vulkan` | identical (same flat terrain, same colours) |
+| rov1 | `--gpu.d3d12.render_target_path=rov` | identical (adapter reports ROV support) |
+
+Problem met on the way: when nobody had touched the machine for a while, Windows' foreground
+lock kept the game window from taking focus, so no keys arrived and the run stayed on the
+title. `drive` now taps Alt before `SetForegroundWindow` and warns if the window is still
+not in front.
+
+## God view
+
+Same moment in three renderers (tutorial step "The sea has destroyed our path. We are stuck.
+Help us reach the passage!"):
+
+- **Xenia Canary** (game-compatibility issue xenia-canary/game-compatibility#1165,
+  "state-gameplay", Canary build 23b79f2, July 2026: "long standing issues with game
+  stability and missing terrain now fixed"): night scene, dark blue sky and sea with waves,
+  sand-coloured dunes lit by the tribe's light, jagged rock ridges, the white Breath trail,
+  the red path line, the panel at the top right.
+- **ReXGlue (runs/full4 k08, k10)**: night scene with the same colours and lighting, tribe,
+  Breath, red path line, icons and panel all right. The big rock meshes are there, but the
+  terrain around them is a **flat dark plane**: no dunes, no ridges, no waves. Nothing is
+  white.
+- **Our runtime (main, build/runs/seq1/q08)**: the same panel, with large washed-out white
+  wedges and ribbons over the scene.
+
+So ReXGlue proves the game's shaders and data can produce a correct, dark, coloured god
+view on a Xenia-style GPU path: the **white-out is ours**. ReXGlue also shows the next
+problem we will hit once the white is gone: the terrain heights.
+
+### Why ReXGlue's terrain is flat (evidence)
+
+Main's notes (docs/BLOCKERS.md item 1) show the terrain heights come from a GPU chain whose
+root is a CPU-written **16_16** heightfield (0AB32000 / 0AC32000), passed through render
+targets and resolves into 01FD2000 (tf19), which the terrain shaders read.
+
+Xenos' 16_16 EDRAM format has a range of -32..32. Upstream Xenia (and so ReXGlue) clamps
+16_16 / 16_16_16_16 EDRAM values to **-1** when unpacking them in the resolve shaders.
+Canary commit 2eea146b (2026-03-03, "Fix k_16_16 and k_16_16_16_16 EDRAM packing clamping",
+corrected by 16d2cc05) changed that clamp to -32, with the comment that the -1 clamp
+"destroyed negative values in [-32, -1], causing water/heightmap surfaces to bias upward"
+(xenia-project/xenia#2136). Counting the float constants in the compiled resolve shaders:
+
+| `resolve_full_32bpp_cs` (DXBC) | -1.0f | -32.0f | 32/32767 |
+|---|---|---|---|
+| Canary before 2eea146b | 48 | 0 | 48 |
+| Canary at 2eea146b | 0 | 48 | 48 |
+| ReXGlue v0.15.0 | 48 | 0 | 48 |
+
+ReXGlue ships these shaders as bytecode only (no `.xesli` source), so the fix cannot simply
+be rebuilt there. Further Canary GPU commits before the July report that may matter:
+d119505 (integer num_format texture fetch scaling, 8_8_8_8_GAMMA resolves), e20f269 (GPU
+registers at hardware reset defaults), 9781a75 (stale texture state after invalidation).
+The flat terrain is the same on D3D12 RTV, D3D12 ROV, Vulkan and with full resolve readback, so it is not a backend setting. Not tested further: patching the SDK was out of scope for this trial.
+
+## Recommendation: keep as a reference only
+
+Not switch, because:
+
+- ReXGlue's god view is not right either (flat terrain); switching would trade our white-out
+  for a known Xenia bug in shader bytecode we cannot rebuild from the SDK source.
+- Our port already plays the same content, has 1,292 more functions found, and its
+  runtime is ours to change; the remaining god-view bug is now localised to our runtime.
+- ReXGlue's runtime is under active development (0.12 -> 0.15 in weeks); a later version
+  may pick up Canary's GPU fixes. Re-check at each release: run `./run.ps1 <name>
+  scripts/god5.txt` and compare with the Canary shot.
+
+Not drop, because it is a cheap, working oracle: it boots the same package in a few
+minutes, and its Xenos code (BSD) can be read side by side with ours for every GPU question.
+
+## Proposals for main (not applied)
+
+1. **Hunt the white-out in our runtime, not the game.** ReXGlue draws the same frame
+   without white, so compare our handling of the terrain-family draws (55E31353, 4577176F,
+   904DCB74, D6D3A457) and their inputs with ReXGlue's: blend state, the 16_16 render-target
+   format and its host format, and the refraction read of the scene in 4577176F.
+2. **16_16 range**: main already stores 16-bit fixed targets as 32-bit float and clamps to
+   ±32 in the resolve copy shader. Keep that (it is what Canary does) and make sure the
+   *unpack* side (EDRAM -> texture, render-target transfers) never clamps to -1.
+3. **Depth-to-colour clear order**: main has an uncommitted, unverified edit in
+   `runtime/gpu/d3d11/xenos_backend.cpp` (XDK depth clear channel order). Compare it with
+   ReXGlue's `render_target_cache.cpp` before keeping it.
+4. **XGI 0x000B0071**: ReXGlue returns success; our runtime fails it. Harmless here, but
+   matching would remove a difference when comparing logs.
+5. **Canary GPU commits** listed above are worth reading for our Xenos backend too.
+
+## Files
+
+- `fromdust_manifest.toml` – project and the 6 extra modules, pathfind table base.
+- `CMakeLists.txt`, `CMakePresets.json`, `src/fromdust_hooks.cpp` – generated by `rexglue init`.
+- `src/main.cpp` – title app; full-game license mask.
+- `build.ps1`, `run.ps1`, `tools/vsenv.ps1` – thin PowerShell wrappers.
+- `tools/drive.cpp` – input and screenshot driver (C++).
+- `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).

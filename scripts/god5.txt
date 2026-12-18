@@ -1,0 +1,58 @@
+# Boot to Map 1 and into the god view (keys: return=START, space=A, q=LT, l=X).
+wait_window 60
+sleep 30
+shot t_title
+press return 300
+sleep 4
+shot t_press
+press return 300
+sleep 6
+shot t_menu
+press space 300
+sleep 4
+shot t_menu2
+press space 300
+sleep 8
+shot t_play
+press space 300
+sleep 20
+shot t_intro
+press space 300
+sleep 40
+shot t_map40
+sleep 40
+shot t_map80
+hold q
+sleep 10
+release q
+sleep 3
+hold q
+sleep 6
+release q
+sleep 2
+sleep 20
+press l 300
+sleep 5
+shot k01
+sleep 10
+shot k02
+sleep 10
+shot k03
+press l 300
+sleep 10
+shot k04
+sleep 10
+shot k05
+press l 300
+sleep 10
+shot k06
+sleep 10
+shot k07
+press l 300
+sleep 10
+shot k08
+sleep 10
+shot k09
+press l 300
+sleep 10
+shot k10

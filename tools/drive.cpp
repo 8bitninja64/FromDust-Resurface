@@ -66,9 +66,26 @@ WORD virtualKey(std::string name) {
     return 0;
 }
 
+// Puts the window in front. Windows refuses SetForegroundWindow to a process that did not get
+// the last input event (the foreground lock, e.g. when nobody touched the machine for a
+// while); a synthetic Alt tap lifts it.
+void focusWindow(HWND window) {
+    if (!window || GetForegroundWindow() == window) return;
+    INPUT alt[2]{};
+    alt[0].type = alt[1].type = INPUT_KEYBOARD;
+    alt[0].ki.wVk = alt[1].ki.wVk = VK_MENU;
+    alt[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, alt, sizeof(INPUT));
+    if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+    SetForegroundWindow(window);
+    BringWindowToTop(window);
+    for (int i = 0; i < 20 && GetForegroundWindow() != window; ++i) Sleep(25);
+    if (GetForegroundWindow() != window) std::printf("warning: the game window is not in front\n");
+}
+
 void sendKey(HWND window, WORD key, bool down) {
     if (!key) return;
-    if (window) SetForegroundWindow(window);
+    focusWindow(window);
     INPUT input{};
     input.type = INPUT_KEYBOARD;
     input.ki.wScan = WORD(MapVirtualKeyW(key, MAPVK_VK_TO_VSC));
