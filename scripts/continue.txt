@@ -1,0 +1,19 @@
+# Reboot with an existing save: dismiss the autosave notice, open Play, pick the first entry.
+# Keys: return=START, space=A.
+wait_window 60
+sleep 35
+shot c_title
+press return 300
+sleep 6
+shot c_notice
+press space 300
+sleep 6
+shot c_menu
+press space 300
+sleep 3
+shot c_play
+press space 300
+sleep 40
+shot c_resume1
+sleep 30
+shot c_resume2

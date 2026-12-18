@@ -1,7 +1,13 @@
-# Boot, press START once, stop.
+# Boot, press START, then A every 4 s with shots (dismisses notices).
 wait_window 60
 sleep 35
 shot t_title
 press return 300
-sleep 8
+sleep 6
 shot t_after
+press space 300
+sleep 4
+shot t_a1
+press space 300
+sleep 4
+shot t_a2
