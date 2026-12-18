@@ -27,12 +27,26 @@ includes = []
 guest_path = "galileosimulatorwater.xex"
 file_path = "../From Dust Recomp/game/GalileoSimulatorWater.xex"
 out_directory_path = "generated/galileosimulatorwater"
+# Speed: keep guest registers in C++ locals (profile: this module runs the terrain/water step).
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+cr_as_local = true
+non_argument_as_local = true
+non_volatile_as_local = true
 includes = []
 
 [[modules]]
 guest_path = "galileosimulatorwater_9_9.xex"
 file_path = "../From Dust Recomp/game/GalileoSimulatorWater_9_9.xex"
 out_directory_path = "generated/galileosimulatorwater_9_9"
+# Speed: as GalileoSimulatorWater (its three worker threads are the busiest in the god view).
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+cr_as_local = true
+non_argument_as_local = true
+non_volatile_as_local = true
 includes = []
 
 [[modules]]

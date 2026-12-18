@@ -180,6 +180,7 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `tools/drive.cpp` – input and screenshot driver (C++).
 - `tools/profile_dump.cpp`, `tools/profile_inflate_check.cpp`, `tools/profile_repack.cpp` - profile blob analysis (C++).
 - `tools/patch_resolve_clamp.cpp`, `tools/build_sdk.ps1`, `patches/rexglue-sdk-0.15.0-raw16.patch` – the patched SDK.
+- `tools/sampler.cpp` – sampling profiler (C++, DbgHelp); see "Profile and simulator speed-up".
 - `scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt` – game speed checks at different frame rates.
 - `tools/png_crop.cpp` – crops and enlarges a screenshot region for side-by-side checks (C++).
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
@@ -365,6 +366,49 @@ was not needed once the measurements above showed real-time behaviour.
 Note for the legacy build: its 60 fps unlock and "game speed does not change" comment were
 copied from the Lollipop Chainsaw runtime on 2026-12-02 and never checked on From Dust; its
 front-end 30 fps cap (`noteFrontEndFrame`) is never called.
+
+## Profile and simulator speed-up (2026-12-18)
+
+Tool: `tools/sampler.cpp` (C++, DbgHelp): attaches to the running game, samples every thread
+that ran since the last pass, walks its stack and reports per-thread CPU and hot functions.
+Symbols: `./build.ps1 -Config RelWithDebInfo`, then `FROMDUST_BUILD=RelWithDebInfo ./run.ps1 ...`.
+At 1000 passes a second the sampler slows the game (only about 53 passes a second got through,
+and the game dropped to 30 fps); at 2 a second it only reads thread CPU times. Reports are in
+`runs/framerate/profile` (git-ignored).
+
+**Where the time goes (god view, Map 1):**
+- Three worker threads in `GalileoSimulatorWater_9_9` (guest threads F80010B8/BC/C0) run the
+  terrain/water step. Hot functions: `sub_89199A98`, `sub_89190000`, `sub_8919FA08`, nearly
+  all VMX128 vector code (translated to SIMDe/SSE).
+- The main game thread spends about 85% of its samples waiting inside
+  `GalileoSimulatorWater!sub_88518840` for that step to finish, every frame.
+- The GPU command thread is 10-50% busy, so it is not the limit; 1x and 2x run at the same rate.
+- The step runs once per frame, scaled by the elapsed time (which is why game speed is right
+  at any frame rate): worker CPU was 33% at 30 fps, 65% at 60, 78% at 74 (120 target), about
+  10.5 ms per worker per frame. That step capped the frame rate in the 70s-80s.
+
+**Fix: guest registers in C++ locals for the two simulator modules** (`fromdust_manifest.toml`:
+`ctr_as_local`, `xer_as_local`, `reserved_as_local`, `cr_as_local`, `non_argument_as_local`,
+`non_volatile_as_local` on GalileoSimulatorWater and GalileoSimulatorWater_9_9). Codegen
+reported no function that reads a non-volatile register before writing it, so no
+`share_registers` entries were needed. Only these two DLLs rebuild (14 s).
+
+| Build | 120 target, god view | 60 target, god view |
+| --- | --- | --- |
+| before | 74 average (70-80) | 58 average, dips to 52 |
+| registers in locals | **96 average (85-103)** | **60.0 for 30 of 30 s** |
+| + AVX2 for the two modules | **109 average (103-113)** | not measured |
+
+The simulation result is unchanged in both: the 2 s absorb and the release/flow sequence end in
+the same pile as the 30 fps reference (`locals_r5.png`, `avx2_r5.png`).
+
+AVX2 is behind `-DFROMDUST_SIM_AVX2=ON` (CMakeLists.txt, default OFF): `-mavx2` only, no FMA,
+so float results cannot change. Turning it on by default makes an AVX2 CPU a requirement
+(Intel Haswell 2013 / AMD Excavator 2015 and newer, Steam Deck included).
+
+Not done yet: the same register flags for the main module and the other DLLs (the main thread
+and the GPU thread are the next costs once the step is faster), a longer play test of the
+regenerated simulator in later maps.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 

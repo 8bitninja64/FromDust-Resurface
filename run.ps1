@@ -4,7 +4,9 @@ param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Script
       [Parameter(ValueFromRemainingArguments)][string[]]$Extra)
 $ErrorActionPreference = "Stop"
 $game = if ($env:FROMDUST_GAME) { $env:FROMDUST_GAME } else { Resolve-Path "$PSScriptRoot/../From Dust Recomp/from_Dust" }
-$exe = "$PSScriptRoot/out/build/win-amd64/Release/fromdust.exe"
+# FROMDUST_BUILD=RelWithDebInfo runs that build (symbols for tools/sampler.cpp).
+$build = if ($env:FROMDUST_BUILD) { $env:FROMDUST_BUILD } else { "Release" }
+$exe = "$PSScriptRoot/out/build/win-amd64/$build/fromdust.exe"
 $out = "$PSScriptRoot/runs/$Name"
 New-Item -ItemType Directory -Force $out | Out-Null
 # Start every run from a fresh profile so runs are comparable (FROMDUST_KEEP_PROFILE=1 keeps

@@ -30,3 +30,14 @@ endif ()
 
 rexglue_setup_target(fromdust)
 target_link_libraries(fromdust PRIVATE fromdust_common)
+
+# Experiment: AVX2 (no FMA, so float results stay the same) for the terrain/water simulator,
+# whose vector loops limit the frame rate. Off unless FROMDUST_SIM_AVX2 is set.
+option(FROMDUST_SIM_AVX2 "Build the simulator modules with AVX2" OFF)
+if (FROMDUST_SIM_AVX2)
+  foreach (target fromdust_GalileoSimulatorWater fromdust_GalileoSimulatorWater_9_9)
+    if (TARGET ${target})
+      target_compile_options(${target} PRIVATE -mavx2)
+    endif ()
+  endforeach ()
+endif ()
