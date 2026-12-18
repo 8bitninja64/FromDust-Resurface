@@ -18,6 +18,7 @@
 #include <windows.h>
 #endif
 
+#include "fromdust_settings.h"
 #include "generated/default/fromdust_init.h"
 
 namespace {
@@ -75,6 +76,7 @@ class FromdustApp : public rex::app::TitleApp {
 #if FROMDUST_SIM_AVX2
     RequireAvx2();
 #endif
+    REX_TRY_VOID(settings.Register(GetFromdustSettings()));
     // The player's package is the full game: with the default mask 0 the title runs as its
     // trial ("Unlock full game" in the main menu). Title layer: the config file and the
     // command line can still change it.

@@ -20,6 +20,8 @@ No game files or generated code are in this repository. You need your own copy o
   fps, `240` for a 120 target: about 113 fps in the god view).
   Needs a CPU with AVX2; `-DFROMDUST_SIM_AVX2=OFF` builds for older CPUs (about 96 fps at 120).
   Resolution scale 2x holds 60 fps, 3x drops to 30 on an RTX 3070 laptop.
+- Cheat `--fromdust.unlock_all_levels=true` unlocks all 13 maps and 30 challenges; every map
+  was loaded and played at 60 fps with it.
 
 ## Build and run
 

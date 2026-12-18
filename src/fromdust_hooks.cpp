@@ -4,6 +4,7 @@
 
 #define _CRT_SECURE_NO_WARNINGS
 #include "generated/default/fromdust_funcs.h"
+#include "fromdust_settings.h"
 
 #include <rex/ppc/hook.h>
 
@@ -75,6 +76,67 @@ REX_HOOK_RAW(sub_825772F8) {
     __imp__sub_825772F8(ctx, base);
     if (FILE* log = SaveLog()) {
         std::fprintf(log, "save file load result %d\n", static_cast<int32_t>(ctx.r3.u32));
+        std::fflush(log);
+    }
+}
+
+FromdustSettings& GetFromdustSettings() {
+    static FromdustSettings settings;
+    return settings;
+}
+
+// Cheat fromdust.unlock_all_levels: unlock every story map and challenge.
+//
+// The save (title profile setting 0x63E83FFF) is zlib data that unpacks to 2992 bytes. It starts
+// with be32 0x12, 0xBAC, 0x12345678 and holds blocks of records, each record
+// [0x28, 0x12345678, 0x1C, 0x12345678, flag, ...]. The flag is 1 for an unlocked entry:
+// - story maps: 13 records, flags at 0x78 + 0x28 * map (a Map 3 save has maps 1-3 set),
+// - challenges: 30 records, flags at 0x290 + 0x28 * challenge.
+// The game unpacks it with its own zlib 1.2.3 inflate (sub_825C9B40, z_stream* in r3). After a
+// finished inflate of a save, this sets every flag before the game reads the data.
+REX_EXTERN(__imp__sub_825C9B40);
+
+namespace {
+
+void Store32(uint8_t* base, uint32_t address, uint32_t value) {
+    value = _byteswap_ulong(value);
+    std::memcpy(base + address, &value, 4);
+}
+
+constexpr uint32_t kSaveSize = 2992;
+constexpr uint32_t kMapFlags = 0x78, kMapCount = 13;
+constexpr uint32_t kChallengeFlags = 0x290, kChallengeCount = 30;
+constexpr uint32_t kRecordSize = 0x28;
+
+bool UnlockBlock(uint8_t* base, uint32_t save, uint32_t first_flag, uint32_t count) {
+    // Check every record header first, so an unexpected layout changes nothing.
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t record = save + first_flag - 0x10 + kRecordSize * i;
+        if (Load32(base, record) != kRecordSize || Load32(base, record + 4) != 0x12345678 ||
+            Load32(base, record + 8) != 0x1C || Load32(base, record + 12) != 0x12345678)
+            return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) Store32(base, save + first_flag + kRecordSize * i, 1);
+    return true;
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_825C9B40) {
+    uint32_t stream = ctx.r3.u32;
+    __imp__sub_825C9B40(ctx, base);
+    if (static_cast<int32_t>(ctx.r3.u32) != 1 /* Z_STREAM_END */ || !GetFromdustSettings().unlock_all_levels.Get())
+        return;
+    uint32_t total_out = Load32(base, stream + 20), next_out = Load32(base, stream + 12);
+    if (total_out != kSaveSize) return;
+    uint32_t save = next_out - total_out;
+    if (Load32(base, save) != 0x12 || Load32(base, save + 4) != 0xBAC || Load32(base, save + 8) != 0x12345678)
+        return;
+    bool maps = UnlockBlock(base, save, kMapFlags, kMapCount);
+    bool challenges = UnlockBlock(base, save, kChallengeFlags, kChallengeCount);
+    if (FILE* log = SaveLog()) {
+        std::fprintf(log, "unlock_all_levels: maps %s, challenges %s\n", maps ? "unlocked" : "layout not recognised",
+                     challenges ? "unlocked" : "layout not recognised");
         std::fflush(log);
     }
 }

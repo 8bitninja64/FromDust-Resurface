@@ -182,6 +182,9 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `tools/patch_resolve_clamp.cpp`, `tools/build_sdk.ps1`, `patches/rexglue-sdk-0.15.0-raw16.patch` – the patched SDK.
 - `tools/sampler.cpp` – sampling profiler (C++, DbgHelp); see "Profile and simulator speed-up".
 - `scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt` – game speed checks at different frame rates.
+- `tools/levels.ps1` – runs every story map with the unlock-all cheat (one run per map).
+- `tools/labelbox.cpp` – finds the map-name label on the map screen (C++), for mapping the cursor path.
+- `tools/montage.cpp` – tiles screenshots into one contact sheet (C++).
 - `tools/png_crop.cpp` – crops and enlarges a screenshot region for side-by-side checks (C++).
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
 
@@ -412,6 +415,49 @@ Default build re-measured: 60.0 average at the default 60 (one 59 second in 30),
 Not done yet: the same register flags for the main module and the other DLLs (the main thread
 and the GPU thread are the next costs once the step is faster), a longer play test of the
 regenerated simulator in later maps.
+
+## Cheat: unlock all levels, and every map tested (2026-12-18)
+
+`--fromdust.unlock_all_levels=true` (or `unlock_all_levels = true` under `[fromdust]` in the
+config file) unlocks all 13 story maps and all 30 challenges.
+
+**How it works.** The save is the title profile setting 0x63E83FFF: a 20-byte header and zlib
+data that unpacks to 2992 bytes (`tools/profile_dump.cpp` unpacks and compares blobs). Comparing
+the Map 1 and Map 3 saves showed record blocks `[0x28, 0x12345678, 0x1C, 0x12345678, flag, ...]`:
+13 story-map records with the unlock flag at 0x78 + 0x28 * map, and 30 challenge records with
+it at 0x290 + 0x28 * challenge (a Map 3 save has 3 and 8 set). `src/fromdust_hooks.cpp` hooks
+the game's zlib inflate (`sub_825C9B40`). After the game unpacks a save, the hook checks the header
+and all 43 record headers, then sets the flags. Nothing changes if the layout does not match. The
+game writes the unlocks back at its next autosave, so they stay in that profile. Without a
+save (first start) there is nothing to unlock yet. `FROMDUST_SAVE_LOG` logs each use.
+
+**Verified** (`tools/levels.ps1`: one run per map from the Map 3 save backup; the cursor path
+on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and fps logs in
+`runs/levels`, git-ignored):
+
+| Map | Name | Result |
+| --- | --- | --- |
+| 1 | The breath | plays (saved state) |
+| 2 | The ritual | plays, vegetation grows over the island |
+| 3 | The roar of the sea | plays, tsunami warning |
+| 4 | The first power | plays, river flows, tsunami timer |
+| 5 | The thousand sources | plays, springs and river |
+| 6 | Wildfires | plays, fire and water trees |
+| 7 | Waves | plays |
+| 8 | High tides | plays, powers wheel |
+| 9 | The tears of stone | plays, lava rivers and eruptions |
+| 10 | The raging earth | plays, lava flows |
+| 11 | Emergence | plays, volcano |
+| 12 | Movements | plays, rain and rising water |
+| 13 | Origins | plays (dark storm opening) |
+
+- Every map loads, renders correctly and holds 60 fps in play (the menus run at 30 as always).
+  Each run absorbs and releases earth and moves the camera; the maps were not played to the end.
+- Challenges: without the cheat pages 3-5 of Challenge mode say "You can unlock this challenge
+  by playing story mode"; with it every page lists a challenge. "Wagons of Fire" (page 5)
+  loads and plays at 60 fps.
+- The map 9 run failed once (a menu press was lost and the cursor taps moved in the main
+  menu); it passed when run again.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 
