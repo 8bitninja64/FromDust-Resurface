@@ -283,9 +283,13 @@ the original method. The game then takes the normal "loaded" path.
   the new-player path; the game writes the profile and reads it back, result 0) -> reboot with
   that profile (cyc_cont; hit the race, waited 2 ms, loaded, result 0) -> menu -> Play ->
   New story starts Map 1 normally.
-- Not verified yet: "Continue story". The menu offers it only after a map is completed, and
-  the scripted run does not finish Map 1's tutorial. The game keeps its whole save in the
-  three 1000-byte title profile settings (0x63E83FFF/FFE/FFD); no content package is used.
+- Verified 2026-12-18: "Resume the story". The user played Maps 1 and 2 by hand into Map 3
+  with no problems reported (1280x720 window). After a reboot with that profile
+  (run cont3, FROMDUST_KEEP_PROFILE=1): the race was hit again (waited 2 ms), the load result
+  was 0, Play offered "Resume the story", and the map screen showed three maps unlocked with
+  "The roar of the sea" (Map 3) selected. The saved blob unpacks cleanly (2992 bytes, Adler-32
+  OK, strict zlib OK). The game keeps its whole save in the title profile settings
+  (0x63E83FFF/FFE/FFD); no content package is used.
 - The earlier "trial profile blob" note (What was needed) was the same race, not the trial.
 
 `run.ps1` still starts each run from a fresh profile so runs are comparable; set
@@ -299,9 +303,9 @@ title artifacts, the stuck cinematic frame, the right-edge band and the white-ou
 patch is one small, isolated change plus a reproducible build script.
 
 Next steps in order:
-1. ~~Fix the profile/"corrupted file" issue~~ done (title hook). Verify "Continue story" once a
-   map is completed.
-2. Play past the tutorial (bridge of earth, first village) and compare with references.
+1. ~~Fix the profile/"corrupted file" issue~~ done (title hook); "Resume the story" verified.
+2. ~~Play past the tutorial~~ done: the user played Maps 1-2 into Map 3 by hand, all working.
+   Continue further (Map 3 onward) by hand as time allows.
 3. Port the release model (players compile from their own game files on first launch) and
    Recomp options from main.
 4. Offer the raw-16_16 fix upstream (rexglue/rexglue-sdk) once it is generalised (proper
