@@ -172,3 +172,22 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `build.ps1`, `run.ps1`, `tools/vsenv.ps1` – thin PowerShell wrappers.
 - `tools/drive.cpp` – input and screenshot driver (C++).
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
+
+## Reference video (added 2026-12-18)
+
+The user found a recording of the PC version's intro and Map 1 opening:
+https://www.youtube.com/watch?v=diTXPAzUX94 (2:20, 576x360). Useful timestamps:
+
+| Time | Scene | ReXGlue | Main |
+|---|---|---|---|
+| 0:05-0:45 | golden intro cinematic (mask, gate) | plays | plays; one frame of it later stays stuck on screen |
+| 1:12 | rock island in a stormy sea, night | rock right, **sea missing** (flat dark plane) | - |
+| 1:25 | "Hold LT to create the Breath": dark sea in front, sandy shore at the horizon, dark blue clouds | figures, sky, colours right; **sea and sand missing** | sea surface with waves present; sky orange-brown (the stuck cinematic frame) and the right-edge band |
+| 1:40 | tribe on lit sand among rocks | (not captured) | - |
+
+So each build has the half the other lacks: ReXGlue gets everything except the sea and sand
+surfaces (the simulated heightfield layers); main draws those surfaces but shows the stuck
+cinematic frame and, later, the white-out. Main stores 16_16 render targets with the full
+-32..32 range (CLAUDE.md, "k_16_16 targets ... resolve as signed integers with exp bias 10"),
+ReXGlue clamps them to -1..1: this strengthens the 16_16 range explanation for ReXGlue's
+missing terrain.
