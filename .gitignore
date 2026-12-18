@@ -1,0 +1,5 @@
+generated/
+out/
+runs/
+*.log
+*.xex

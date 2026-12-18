@@ -1,0 +1,201 @@
+// drive: scripted keyboard input and window screenshots for test runs (Windows only).
+//
+// Usage: drive <window title substring> <script> <output folder>
+//
+// Script lines (blank lines and lines starting with # are ignored):
+//   sleep SECONDS            wait (fractions allowed)
+//   press KEY [MS]           key down, wait MS (default 200), key up
+//   hold KEY / release KEY   key down / key up
+//   shot NAME                save the window's client area as <output>/NAME.png
+//   wait_window SECONDS      wait up to SECONDS for the window to appear
+// KEY is a virtual-key name: a letter or digit, space, return, tab, escape, up, down,
+// left, right, shift, backspace, or 0xNN. Keys go to the game as scan codes (SDL reads
+// scan codes), after bringing the window to the foreground.
+#define NOMINMAX
+#include <windows.h>
+#include <wincodec.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+struct Search {
+    std::wstring needle;
+    HWND found = nullptr;
+};
+
+BOOL CALLBACK enumWindow(HWND window, LPARAM param) {
+    auto* search = reinterpret_cast<Search*>(param);
+    if (!IsWindowVisible(window)) return TRUE;
+    wchar_t title[512];
+    GetWindowTextW(window, title, 512);
+    if (std::wstring(title).find(search->needle) != std::wstring::npos) {
+        search->found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+HWND findWindow(const std::wstring& needle) {
+    Search search{needle};
+    EnumWindows(enumWindow, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+
+WORD virtualKey(std::string name) {
+    for (auto& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (name.size() == 1 && std::isalnum(static_cast<unsigned char>(name[0])))
+        return WORD(std::toupper(static_cast<unsigned char>(name[0])));
+    if (name.rfind("0x", 0) == 0) return WORD(std::strtoul(name.c_str(), nullptr, 16));
+    struct { const char* name; WORD key; } table[] = {
+        {"space", VK_SPACE}, {"return", VK_RETURN}, {"enter", VK_RETURN}, {"tab", VK_TAB},
+        {"escape", VK_ESCAPE}, {"up", VK_UP}, {"down", VK_DOWN}, {"left", VK_LEFT},
+        {"right", VK_RIGHT}, {"shift", VK_SHIFT}, {"backspace", VK_BACK},
+    };
+    for (const auto& entry : table)
+        if (name == entry.name) return entry.key;
+    std::fprintf(stderr, "unknown key %s\n", name.c_str());
+    return 0;
+}
+
+void sendKey(HWND window, WORD key, bool down) {
+    if (!key) return;
+    if (window) SetForegroundWindow(window);
+    INPUT input{};
+    input.type = INPUT_KEYBOARD;
+    input.ki.wScan = WORD(MapVirtualKeyW(key, MAPVK_VK_TO_VSC));
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | (down ? 0 : KEYEVENTF_KEYUP);
+    if (key == VK_UP || key == VK_DOWN || key == VK_LEFT || key == VK_RIGHT) input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+    SendInput(1, &input, sizeof(input));
+}
+
+// Writes 32-bit BGRA pixels as a PNG through the Windows Imaging Component.
+bool writePng(const std::string& path, UINT width, UINT height, UINT stride, std::vector<unsigned char>& pixels) {
+    IWICImagingFactory* factory = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
+        return false;
+    const std::wstring widePath(path.begin(), path.end());
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    bool ok = SUCCEEDED(factory->CreateStream(&stream)) &&
+              SUCCEEDED(stream->InitializeFromFilename(widePath.c_str(), GENERIC_WRITE)) &&
+              SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
+              SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+              SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+              SUCCEEDED(frame->SetSize(width, height));
+    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+    ok = ok && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+         SUCCEEDED(frame->WritePixels(height, stride, UINT(pixels.size()), pixels.data())) &&
+         SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+    if (frame) frame->Release();
+    if (encoder) encoder->Release();
+    if (stream) stream->Release();
+    factory->Release();
+    return ok;
+}
+
+bool saveShot(HWND window, const std::string& path) {
+    RECT client{};
+    if (!window || !GetClientRect(window, &client)) return false;
+    const int width = client.right, height = client.bottom;
+    if (width <= 0 || height <= 0) return false;
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateCompatibleBitmap(screen, width, height);
+    HGDIOBJ old = SelectObject(memory, bitmap);
+    // Only the game window, never the screen: other windows may cover it. PW_CLIENTONLY |
+    // PW_RENDERFULLCONTENT reads the swap chain at its own size, so run.ps1 makes the video
+    // mode (the swap chain size) equal to the window size.
+    PrintWindow(window, memory, 0x1 | 0x2);
+    // Top-down 32-bit pixels for WIC.
+    BITMAPINFOHEADER header{};
+    header.biSize = sizeof(header);
+    header.biWidth = width;
+    header.biHeight = -height;
+    header.biPlanes = 1;
+    header.biBitCount = 32;
+    header.biCompression = BI_RGB;
+    const UINT stride = UINT(width) * 4;
+    std::vector<unsigned char> pixels(size_t(stride) * height);
+    GetDIBits(memory, bitmap, 0, height, pixels.data(), reinterpret_cast<BITMAPINFO*>(&header), DIB_RGB_COLORS);
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 0xFF;
+    return writePng(path, UINT(width), UINT(height), stride, pixels);
+}
+
+void sleepSeconds(double seconds) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(static_cast<long long>(seconds * 1000)));
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: drive <window title substring> <script> <output folder>\n");
+        return 64;
+    }
+    const std::string titleUtf8 = argv[1];
+    const std::wstring title(titleUtf8.begin(), titleUtf8.end());
+    std::ifstream script(argv[2]);
+    if (!script) {
+        std::fprintf(stderr, "cannot open %s\n", argv[2]);
+        return 1;
+    }
+    const std::string output = argv[3];
+    CreateDirectoryA(output.c_str(), nullptr);
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    // Physical pixels: without this, window rectangles are scaled on high-DPI displays.
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HWND window = findWindow(title);
+    const auto start = std::chrono::steady_clock::now();
+    std::string line;
+    while (std::getline(script, line)) {
+        std::istringstream words(line);
+        std::string command, argument;
+        words >> command >> argument;
+        if (command.empty() || command[0] == '#') continue;
+        if (!window || !IsWindow(window)) window = findWindow(title);
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        std::printf("[%7.1f] %s\n", now, line.c_str());
+        std::fflush(stdout);
+        if (command == "sleep") {
+            sleepSeconds(std::atof(argument.c_str()));
+        } else if (command == "wait_window") {
+            const double limit = std::atof(argument.c_str());
+            for (double waited = 0; !window && waited < limit; waited += 0.5) {
+                sleepSeconds(0.5);
+                window = findWindow(title);
+            }
+            if (!window) std::printf("window not found\n");
+        } else if (command == "press") {
+            int ms = 200;
+            words >> ms;
+            const WORD key = virtualKey(argument);
+            sendKey(window, key, true);
+            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            sendKey(window, key, false);
+        } else if (command == "hold") {
+            sendKey(window, virtualKey(argument), true);
+        } else if (command == "release") {
+            sendKey(window, virtualKey(argument), false);
+        } else if (command == "shot") {
+            const std::string path = output + "/" + argument + ".png";
+            if (!saveShot(window, path)) std::printf("shot failed: %s\n", path.c_str());
+        } else {
+            std::fprintf(stderr, "unknown command %s\n", command.c_str());
+        }
+    }
+    return 0;
+}

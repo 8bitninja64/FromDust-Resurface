@@ -1,0 +1,13 @@
+wait_window 60
+sleep 10
+shot b10
+sleep 10
+shot b20
+sleep 10
+shot b30
+press return 300
+sleep 5
+shot b35
+press return 300
+sleep 6
+shot b41
