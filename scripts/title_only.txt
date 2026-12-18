@@ -1,0 +1,7 @@
+# Boot, press START once, stop.
+wait_window 60
+sleep 35
+shot t_title
+press return 300
+sleep 8
+shot t_after

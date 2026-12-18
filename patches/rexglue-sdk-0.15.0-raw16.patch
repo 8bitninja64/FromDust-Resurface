@@ -1,0 +1,76 @@
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index ec87cb5..bcce62c 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -11,6 +11,7 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
+ #include <cstring>
+ 
+ #include <rex/assert.h>
+@@ -958,6 +959,16 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+   return true;
+ }
+ 
++// From Dust trial: reads a 0/1 switch from the environment.
++static bool EnvFlag(const char* name, bool default_value) {
++  char* value = nullptr;
++  size_t length = 0;
++  if (_dupenv_s(&value, &length, name) || !value) return default_value;
++  bool result = value[0] != '0';
++  std::free(value);
++  return result;
++}
++
+ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x,
+                                                      u32 draw_resolution_scale_y,
+                                                      ResolveCopyShaderConstants& constants_out,
+@@ -967,7 +978,45 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+   bool is_depth = IsCopyingDepth();
+   ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
+   bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
+-  if (is_depth ||
++  // From Dust trial: the full resolve shaders ignore copy_dest_number and pack fixed
++  // destinations as unorm. A k_16_16(_16_16) EDRAM value n stands for n * 32 / 32767, so a
++  // resolve to the same format as signed integers with exp bias 10 gives n * 32768 / 32767,
++  // i.e. the raw EDRAM integers (From Dust's terrain heightfield chain). Copy them raw.
++  // FROMDUST_RAW16=0 turns this off; FROMDUST_RAW16_LOG=1 logs 16-bit fixed resolves.
++  bool raw_16_16_integer = false;
++  if (!is_depth) {
++    auto src = static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format);
++    auto dst = static_cast<xenos::ColorFormat>(copy_dest_info.copy_dest_format);
++    bool src_16 = src == xenos::ColorRenderTargetFormat::k_16_16 ||
++                  src == xenos::ColorRenderTargetFormat::k_16_16_16_16;
++    if (src_16) {
++      static const bool enabled = [] {
++        return EnvFlag("FROMDUST_RAW16", true);
++      }();
++      static const bool log = [] {
++        return EnvFlag("FROMDUST_RAW16_LOG", false);
++      }();
++      raw_16_16_integer =
++          enabled &&
++          ((src == xenos::ColorRenderTargetFormat::k_16_16 && dst == xenos::ColorFormat::k_16_16) ||
++           (src == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
++            dst == xenos::ColorFormat::k_16_16_16_16)) &&
++          copy_dest_info.copy_dest_number == xenos::SurfaceNumberFormat::kSignedInteger &&
++          copy_dest_info.copy_dest_exp_bias == 10 &&
++          xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select);
++      static u32 logged = 0;
++      if (log && logged < 200) {
++        ++logged;
++        REXGPU_WARN("FROMDUST resolve16: src {} dst {} number {} exp_bias {} sample_select {} msaa {} -> {}",
++                    static_cast<u32>(src), static_cast<u32>(dst),
++                    static_cast<u32>(copy_dest_info.copy_dest_number),
++                    static_cast<i32>(copy_dest_info.copy_dest_exp_bias),
++                    static_cast<u32>(copy_dest_coordinate_info.copy_sample_select),
++                    static_cast<u32>(edram_info.msaa_samples), raw_16_16_integer ? "raw" : "full");
++      }
++    }
++  }
++  if (is_depth || raw_16_16_integer ||
+       (!copy_dest_info.copy_dest_exp_bias &&
+        xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
+        xenos::IsColorResolveFormatBitwiseEquivalent(

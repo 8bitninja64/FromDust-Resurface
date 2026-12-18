@@ -12,11 +12,12 @@ build folder were not touched. Dates: 2026-12-17/18.
   confirmed by a Xenia Canary screenshot of the same tutorial step) with correct colours,
   the tribe, the Breath trail, the tutorial panel and icons. So the white-out on main comes
   from **our runtime**, not from the game's shaders or data.
-- **But ReXGlue's terrain is wrong too**: the landscape around the static rock meshes is a
-  flat plane, where Canary shows sand dunes, jagged rock ridges and a wavy sea. That is the
-  long-standing Xenia "missing terrain / missing ground textures" bug, which Canary fixed in
-  July 2026 and ReXGlue (forked from Xenia before that fix) still has. See "God view" below.
-- **Recommendation: keep ReXGlue as a reference only** (details at the end).
+- **Terrain fixed with a small SDK patch (2026-12-18)**: stock ReXGlue drew the landscape as a
+  flat plane (no sea, sand or ridges). Cause: its resolve ignores the destination number
+  format, so the game's 16_16 heightfield resolves (signed integer, exp bias 10) were packed
+  as unsigned 0..1. Copying them raw fixes it: sea, shore, dunes and ridges now match the PC
+  intro video and Xenia Canary. See "SDK patch" below.
+- **Recommendation: switch to ReXGlue** (revised 2026-12-18; see the end).
 
 ## SDK
 
@@ -61,7 +62,7 @@ package for running). Nothing from the game and no generated code is in Git (`.g
 | Codegen | no manual function sizes, entry points or jump-table hints needed; no validation errors; 2 warnings (bdzf at 8221C2A0/8221C2B0 branching out of the function to 8221C3D4) |
 | Functions | Default 22,429, dustai 22,940, GalileoKernel 1,004, SimWater 428, SimWater_9_9 399, Pathfind 333, Texture 320 = **47,853** (our XenonRecomp port: 49,145) |
 | License | `kernel.license_mask` defaults to 0, which runs the game as the XBLA trial ("Unlock full game" in the menu). `src/main.cpp` sets 1 at the title settings layer. The value must be decimal (`0xFFFFFFFF` is rejected). |
-| Trial profile blob | After runs in trial mode, the full game said "storage device contains a file that is corrupted". Cause: the title profile setting 0x63E83FFF written by the trial runs (`out/.../user/58410A91/profile/User/63E83FFF`). Moving it aside (kept in `runs/saved-trial-profile`) fixed it; the full game then shows the autosave notice and the full menu (Play, Memory of the Tribe, Leaderboards, Achievements, Help & Options, Exit). |
+| Trial profile blob | After runs in trial mode, the full game said "storage device contains a file that is corrupted". Cause: the title profile setting 0x63E83FFF written by the trial runs (`out/.../user/58410A91/profile/User/63E83FFF`). Moving it aside (kept in `runs/saved-trial-profile`) fixed it; the full game then shows the autosave notice and the full menu (Play, Memory of the Tribe, Leaderboards, Achievements, Help & Options, Exit). Later runs showed it is not limited to trial mode: see "Open issue" below. |
 | Input | keyboard reaches the game only with `--hid.mnk_mode=true` (Return = START, Space = A, Q = LT, L = X, WASD = left stick, arrows = right stick) |
 | Screenshots | the swap chain is sized by `--ui.resolution`; with the window at the same size `PrintWindow` captures exactly the game, and never another window |
 
@@ -133,7 +134,7 @@ d119505 (integer num_format texture fetch scaling, 8_8_8_8_GAMMA resolves), e20f
 registers at hardware reset defaults), 9781a75 (stale texture state after invalidation).
 The flat terrain is the same on D3D12 RTV, D3D12 ROV, Vulkan and with full resolve readback, so it is not a backend setting. Not tested further: patching the SDK was out of scope for this trial.
 
-## Recommendation: keep as a reference only
+## First recommendation (2026-12-18 morning, superseded below): keep as a reference only
 
 Not switch, because:
 
@@ -171,6 +172,7 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `src/main.cpp` – title app; full-game license mask.
 - `build.ps1`, `run.ps1`, `tools/vsenv.ps1` – thin PowerShell wrappers.
 - `tools/drive.cpp` – input and screenshot driver (C++).
+- `tools/patch_resolve_clamp.cpp`, `tools/build_sdk.ps1`, `patches/rexglue-sdk-0.15.0-raw16.patch` – the patched SDK.
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
 
 ## Reference video (added 2026-12-18)
@@ -191,3 +193,78 @@ cinematic frame and, later, the white-out. Main stores 16_16 render targets with
 -32..32 range (CLAUDE.md, "k_16_16 targets ... resolve as signed integers with exp bias 10"),
 ReXGlue clamps them to -1..1: this strengthens the 16_16 range explanation for ReXGlue's
 missing terrain.
+
+## SDK patch (2026-12-18)
+
+The user approved patching the SDK (timeboxed to about a day). It took about 3 hours.
+
+**Root cause of the flat terrain.** Logging every resolve from a 16-bit fixed EDRAM target
+(`FROMDUST_RAW16_LOG=1`) shows exactly two kinds during title, intro and god view:
+
+| Count | Source | Destination | Number format | Exp bias | Samples |
+|---|---|---|---|---|---|
+| 182 | k_16_16 | k_16_16 | signed integer | 10 | 1x |
+| 18 | k_16_16_16_16 | k_16_16_16_16 | signed integer | 10 | 1x |
+
+These are the heightfield chain from main's BLOCKERS.md item 1. A nonzero exp bias forces
+ReXGlue's full (shader) resolve, and its full resolve shaders ignore `copy_dest_number`:
+they pack fixed destinations as unsigned normalized values. Every height times 2^10 saturates
+to 1.0 or clamps to 0, so the terrain comes out flat. (Canary fixed this in d119505, "Full
+resolve can also now pack fixed destinations according to copy_dest_number"; ReXGlue ported
+that commit's texture-fetch half but not its resolve half.)
+
+**Fix.** A k_16_16 EDRAM value n stands for n * 32 / 32767. Resolved to signed integers with
+exp bias 10 it becomes n * 32768 / 32767, i.e. the raw integer n. So
+`ResolveRequest::GetCopyShader` (src/gpu/xenos/draw_state.cpp) now sends exactly this case
+(same 16_16 or 16_16_16_16 format, signed integer, bias 10, single sample) to the fast resolve,
+which copies the EDRAM bits unchanged. `FROMDUST_RAW16=0` turns it off for A/B tests.
+Patch: `patches/rexglue-sdk-0.15.0-raw16.patch`.
+
+Also applied, but **not** what fixed the terrain: the -1 to -32 EDRAM unpack clamp in the
+full resolve shaders (Canary 2eea146b), done on the shipped DXBC by `tools/patch_resolve_clamp.cpp`
+(C++; rewrites the immediates and recomputes the DXBC checksum, verifying the stored checksum
+first). With only this change the terrain stayed flat (run clamp1).
+
+**Building it.** `tools/build_sdk.ps1` applies the patch to the SDK source
+(`_Tools/rexglue-sdk-src`, tag v0.15.0, local branch `fromdust-16_16-range`, commit 7f3c6ef,
+not pushed), patches the shaders, builds only the D3D12 backend
+(`rexgpu-xenos-d3d12.dll`, a few minutes) with **LLVM 22.1.8** (`_Tools/llvm-22.1.8`, official
+release trimmed to the compiler, 0.9 GB; ReXGlue refuses Clang < 22 on Windows), and writes
+`_Tools/rexglue-sdk-0.15.0-fromdust` = the prebuilt SDK with that one DLL replaced.
+`build.ps1` uses that SDK when it exists. Everything else stays the prebuilt v0.15.0.
+
+**Result** (run final2, clean build against the patched SDK, fresh profile):
+- 0:40 into Map 1: "Bereft of memory and without a breath of this unknown land" over the rock
+  island in a stormy, foaming sea: matches the reference video at 1:12.
+- "Hold LT to create the Breath": dark sea in front, sandy shore and a dune on the horizon.
+- God view: sand bank, jagged rock ridges, the sea channel, the tribe and the red path,
+  matching Canary's screenshot of the same tutorial step.
+- Vulkan is not patched (its resolve shaders are SPIR-V); D3D12 is the default.
+
+## Open issue: profile blob reported as corrupted
+
+After some runs that reach gameplay, the next boot shows "The selected storage device contains
+a file that is corrupted or impossible to open" at the title (it blocked several test runs
+until spotted). The only thing ReXGlue stores is the title profile setting 0x63E83FFF (1000
+bytes, zlib data inside); with it moved away the game starts normally. The trace shows no
+content or file calls between the device selector and the message, so the game judges the
+profile data itself. Not yet known whether ReXGlue stores or returns the setting wrongly
+(for example its size), or whether killing the game mid-save corrupts it. `run.ps1` now
+starts each run from a fresh profile (moving the old one into the run folder). **This must be
+fixed before players use a ReXGlue build**, since it would hit them after their first session.
+No save game (content package) was created in any run so far; check that saving works.
+
+## Recommendation (revised 2026-12-18): switch to ReXGlue
+
+With the terrain fixed, ReXGlue matches the reference video on every scene checked (title,
+intro cinematic, Map 1 intro, Breath sequence, god-view tutorial), while main still has the
+title artifacts, the stuck cinematic frame, the right-edge band and the white-out. The SDK
+patch is one small, isolated change plus a reproducible build script.
+
+Next steps in order:
+1. Fix the profile/"corrupted file" issue and verify saving and loading a game.
+2. Play past the tutorial (bridge of earth, first village) and compare with references.
+3. Port the release model (players compile from their own game files on first launch) and
+   Recomp options from main.
+4. Offer the raw-16_16 fix upstream (rexglue/rexglue-sdk) once it is generalised (proper
+   copy_dest_number packing in the full resolve), only with the user's approval.
