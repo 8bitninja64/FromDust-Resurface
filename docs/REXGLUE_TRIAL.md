@@ -481,6 +481,12 @@ on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and f
 - `gpu.anisotropic_override` = 5 (16x) at the title layer; same 60 fps at 2x resolution, no visible
   change in the dark Map 1 scene.
 - FXAA (`gpu.xenos.swap_post_effect=fxaa`, SDK) checked: renders correctly, 60 fps.
+- Mouse cursor hides after 2 s idle (`ui.cursor_timeout` = 2 at the title layer). The F4 settings
+  overlay (SDK) lists the `fromdust` options, so the frame rate can be changed in game.
+- Ultrawide, not done: a 21:9 video mode (`ui.video_mode_width=1680`, `present_aspect=21:9`) only
+  stretches the 16:9 image (logo and map icons wide, `runs/options/ultrawide_stretched.png`). The
+  game renders at a fixed 1024x600 with a 16:9 projection; real ultrawide needs the render size and
+  the projection patched, and the HUD kept at 16:9.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 
