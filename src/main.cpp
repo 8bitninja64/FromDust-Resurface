@@ -84,6 +84,8 @@ class FromdustApp : public rex::app::TitleApp {
     // 16x anisotropic filtering (the SDK default is 4x): sharper terrain at grazing angles, the
     // god view looks across the ground all the time. gpu.anisotropic_override changes it.
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "gpu.anisotropic_override", "5"));
+    // Hide the mouse cursor after 2 s without movement (the SDK default never hides it).
+    REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "ui.cursor_timeout", "2"));
     // fromdust.fps (60 by default). The title presents every second vblank (30 fps on a 60 Hz
     // console), so the guest vblank rate is twice the target. Game speed, the terrain/water
     // simulation, controls and videos all follow real time, checked against 30 fps
