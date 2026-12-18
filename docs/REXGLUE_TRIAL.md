@@ -1,7 +1,10 @@
 # ReXGlue trial for From Dust
 
-Branch `rexglue-trial` (orphan, worktree `..\From Dust ReXGlue`). Main, its working tree and its
-build folder were not touched. Dates: 2026-12-17/18.
+**Adopted as main on 2026-12-18.** The trial branch `rexglue-trial` was renamed to `main`
+(worktree `..\From Dust ReXGlue`). The old XenonRecomp main became `xenonrecomp-legacy` (tag
+`xenonrecomp-final` at 8888c2f); its checkout `..\From Dust Recomp`, with its uncommitted
+work, was left as it was and still holds the game files. Below is the trial record as written
+during the trial; "main" in it means the XenonRecomp build. Dates: 2026-12-17/18.
 
 ## Verdict in short
 

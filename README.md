@@ -1,0 +1,38 @@
+# From Dust PC (ReXGlue)
+
+A static recompilation of the Xbox Live Arcade release of From Dust (title 58410A91) to native
+Windows x86-64, built on the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0 with
+one small SDK patch (`patches/rexglue-sdk-0.15.0-raw16.patch`).
+
+This is the main build since 2026-12-18. The earlier XenonRecomp build is kept on the branch
+`xenonrecomp-legacy` (tag `xenonrecomp-final`) for reference.
+
+No game files or generated code are in this repository. You need your own copy of the game.
+
+## Status
+
+- All 7 XEX images recompile and load; the game runs from the player's STFS package directly.
+- Title, menus, cinematics and the god view render correctly (checked against Xenia Canary and
+  the PC release).
+- Played by hand through Maps 1 and 2 into Map 3; saving and "Resume the story" work after a
+  restart.
+
+## Build and run
+
+```powershell
+./tools/build_sdk.ps1                  # once: the patched SDK, into ../_Tools
+rexglue codegen fromdust_manifest.toml # generated/ (git-ignored)
+./build.ps1
+./run.ps1 <run name> scripts/<script>.txt
+```
+
+`build.ps1` uses the patched SDK when it exists and compiles. `run.ps1` starts the game in a
+small window and drives it with a test script; it moves the current save aside first unless
+`FROMDUST_KEEP_PROFILE=1` is set.
+
+The game files are read from the legacy checkout next to this one, `../From Dust Recomp`
+(`game/` holds the extracted XEXs for codegen, `from_Dust` the STFS package for running).
+Do not delete that folder. A first-launch setup that builds from the player's own files is
+the next step.
+
+Full history, findings and the SDK patch are in `docs/REXGLUE_TRIAL.md`.
