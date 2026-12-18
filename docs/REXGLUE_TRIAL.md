@@ -180,6 +180,7 @@ minutes, and its Xenos code (BSD) can be read side by side with ours for every G
 - `tools/drive.cpp` – input and screenshot driver (C++).
 - `tools/profile_dump.cpp`, `tools/profile_inflate_check.cpp`, `tools/profile_repack.cpp` - profile blob analysis (C++).
 - `tools/patch_resolve_clamp.cpp`, `tools/build_sdk.ps1`, `patches/rexglue-sdk-0.15.0-raw16.patch` – the patched SDK.
+- `scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt` – game speed checks at different frame rates.
 - `tools/png_crop.cpp` – crops and enlarges a screenshot region for side-by-side checks (C++).
 - `scripts/*.txt` – drive scripts (`god5.txt` is the full route to the god view).
 
@@ -322,6 +323,47 @@ ReXGlue's own draw resolution scale works on From Dust with the patched SDK. Sam
 - Not measured yet: frame rate and GPU load at each scale, scales above 3x, and a large
   window (test runs stay small). Output is downsampled into the 960x540 window, so this
   checks correctness and supersampling, not native 1440p/4K presentation.
+
+## Frame rate (2026-12-18)
+
+**Default is now 60 fps** (`src/main.cpp`: title-layer `gpu.vblank_rate=120`). From Dust
+presents every second vblank, so ReXGlue's default 60 Hz vblanks give the console's 30 fps and
+120 Hz vblanks give 60 fps. Override in the config file or on the command line:
+`--gpu.vblank_rate=60` is the original 30 fps, `240` asks for 120 fps; `--gpu.vsync=false`
+switches to 1 kHz vblanks (unlocked).
+
+Measured with `FROMDUST_FPS_LOG=<file>` (`src/main.cpp`; once a second, ReXGlue's own count of
+new title frames). Evidence in `runs/framerate` (git-ignored). RTX 3070 laptop, 960x540 window:
+
+| Setting | God view (Map 1) |
+| --- | --- |
+| default vblanks (60 Hz) | 30.0 fps, flat |
+| `vblank_rate=120`, 1x | mostly 60.0; 58 average, dips to 52 |
+| `vblank_rate=120`, 2x | 59 average, dips to 52 |
+| `vblank_rate=120`, 3x | 30 average (27-31): GPU-bound, vsync drops to the next step |
+| `vsync=false` (unlocked) | 30-195 fps, mostly 40-80 in the god view; uneven |
+
+**Game speed does not change with the frame rate.** Same scripts at exactly 30 and exactly 60
+fps (`scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt`):
+- Controls: holding the stick for 2 s moves the cursor and camera to the same place (also with
+  vsync off at 45-80 fps).
+- Simulation: absorbing earth for 2 s gives the same ball and the same hole; releasing it for
+  1.5 s gives the same fall, spread and final pile at every checkpoint (0.5 s to 9 s).
+- Videos and menus: the boot logos and opening video take the same time; the title camera is in
+  the same place at the same time.
+
+Not verified yet: lava and water levels later in the game (the original PC release's community
+FPS unlocker reported lava acting oddly when unlocked), long play sessions, audio sync at 60,
+120 fps (this machine cannot hold it). Play at 60 and report anything that looks fast or slow.
+
+Dead end, for the record: `sub_821EC820` looks like the game clock (real-time step clamped to
+0.1667 s, game time at 0x829B0730) and runs once per frame, but its enable flag (0x82998038) is
+0 in this build and it returns at once; the step it would store stays 0. The real timing source
+was not needed once the measurements above showed real-time behaviour.
+
+Note for the legacy build: its 60 fps unlock and "game speed does not change" comment were
+copied from the Lollipop Chainsaw runtime on 2026-12-02 and never checked on From Dust; its
+front-end 30 fps cap (`noteFrontEndFrame`) is never called.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 

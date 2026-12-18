@@ -1,0 +1,62 @@
+# Game speed check: in the god view, hold a direction for 2 s and compare how far the view moves (keys: d = left stick right, right = right stick right, l = X).
+wait_window 60
+sleep 30
+shot t_title
+press return 300
+sleep 4
+shot t_press
+press return 300
+sleep 6
+shot t_menu
+press space 300
+sleep 4
+shot t_menu2
+press space 300
+sleep 8
+shot t_play
+press space 300
+sleep 24
+shot m_panel
+press l 300
+sleep 4
+shot m0
+hold d
+sleep 2
+release d
+sleep 3
+shot m1
+hold d
+sleep 2
+release d
+sleep 3
+shot m2
+hold right
+sleep 2
+release right
+sleep 3
+shot m3
+hold w
+sleep 2
+release w
+sleep 3
+shot m4
+# Simulation: absorb earth for 2 s (q = LT), then release it (e = RT) and watch it flow.
+hold q
+sleep 2
+release q
+sleep 1
+shot a1
+hold e
+sleep 1.5
+release e
+shot r0
+sleep 0.5
+shot r1
+sleep 0.5
+shot r2
+sleep 1
+shot r3
+sleep 2
+shot r4
+sleep 4
+shot r5

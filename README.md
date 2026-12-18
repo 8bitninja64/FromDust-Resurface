@@ -16,6 +16,8 @@ No game files or generated code are in this repository. You need your own copy o
   the PC release).
 - Played by hand through Maps 1 and 2 into Map 3; saving and "Resume the story" work after a
   restart.
+- 60 fps by default with normal game speed (`--gpu.vblank_rate=60` for the original 30 fps);
+  resolution scale 2x holds 60 fps, 3x drops to 30 on an RTX 3070 laptop.
 
 ## Build and run
 
