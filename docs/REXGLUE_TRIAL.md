@@ -402,9 +402,12 @@ reported no function that reads a non-volatile register before writing it, so no
 The simulation result is unchanged in both: the 2 s absorb and the release/flow sequence end in
 the same pile as the 30 fps reference (`locals_r5.png`, `avx2_r5.png`).
 
-AVX2 is behind `-DFROMDUST_SIM_AVX2=ON` (CMakeLists.txt, default OFF): `-mavx2` only, no FMA,
-so float results cannot change. Turning it on by default makes an AVX2 CPU a requirement
-(Intel Haswell 2013 / AMD Excavator 2015 and newer, Steam Deck included).
+AVX2 is on by default since 2026-12-18 (`FROMDUST_SIM_AVX2` in CMakeLists.txt): `-mavx2` only, no
+FMA, so float results cannot change. The game needs an AVX2 CPU (Intel Haswell 2013 / AMD
+Excavator 2015 and newer, Steam Deck included); `src/main.cpp` checks before the simulator DLLs
+load and shows a message instead of crashing. `-DFROMDUST_SIM_AVX2=OFF` builds for older CPUs.
+Default build re-measured: 60.0 average at the default 60 (one 59 second in 30), 113 average
+(108-118) at the 120 target; earth test still matches 30 fps.
 
 Not done yet: the same register flags for the main module and the other DLLs (the main thread
 and the GPU thread are the next costs once the step is faster), a longer play test of the

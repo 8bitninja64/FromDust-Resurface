@@ -12,6 +12,12 @@
 #include <string>
 #include <thread>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 #include "generated/default/fromdust_init.h"
 
 namespace {
@@ -34,6 +40,31 @@ void LogFrameRate(std::stop_token stop, std::string path) {
   }
 }
 
+#if FROMDUST_SIM_AVX2
+// The terrain/water simulator DLLs are built with AVX2 (CMakeLists.txt, FROMDUST_SIM_AVX2). They
+// load after this check, so a CPU without AVX2 gets a clear message instead of a crash.
+void RequireAvx2() {
+#ifdef _WIN32
+#ifndef PF_AVX2_INSTRUCTIONS_AVAILABLE
+#define PF_AVX2_INSTRUCTIONS_AVAILABLE 40
+#endif
+  // Checks the CPU and that the OS saves the AVX state (clang-cl has no __builtin_cpu_supports).
+  if (IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)) return;
+#else
+  if (__builtin_cpu_supports("avx2")) return;
+#endif
+  const char* message =
+      "From Dust needs a CPU with AVX2 (Intel Haswell 2013, AMD Excavator 2015 or newer).\n"
+      "Build with -DFROMDUST_SIM_AVX2=OFF for older CPUs.";
+#ifdef _WIN32
+  MessageBoxA(nullptr, message, "From Dust", MB_OK | MB_ICONERROR);
+#else
+  std::fprintf(stderr, "%s\n", message);
+#endif
+  std::exit(1);
+}
+#endif
+
 }  // namespace
 
 class FromdustApp : public rex::app::TitleApp {
@@ -41,6 +72,9 @@ class FromdustApp : public rex::app::TitleApp {
   FromdustApp() : TitleApp("fromdust", GetRecompiledModule()) {}
 
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
+#if FROMDUST_SIM_AVX2
+    RequireAvx2();
+#endif
     // The player's package is the full game: with the default mask 0 the title runs as its
     // trial ("Unlock full game" in the main menu). Title layer: the config file and the
     // command line can still change it.
