@@ -412,7 +412,14 @@ load and shows a message instead of crashing. `-DFROMDUST_SIM_AVX2=OFF` builds f
 Default build re-measured: 60.0 average at the default 60 (one 59 second in 30), 113 average
 (108-118) at the 120 target; earth test still matches 30 fps.
 
-Not done yet: the same register flags for the main module and the other DLLs (the main thread
+**All modules (later on 2026-12-18).** The flags moved to the shared layer of the manifest, so
+all 7 images use them. Codegen then reported 14 functions (13 in Default.xex, 1 in
+GalileoTexture) that read non-volatile registers their caller set; they have
+`share_registers = true` under `[functions]`. Result: 120 target 114 average (109-118; was 113),
+default 60 flat, earth test unchanged, maps 9 and 13 load and hold 60. The gain is small because
+the game is near its 120 cap; it is headroom for slower CPUs.
+
+Earlier note: Not done yet: the same register flags for the main module and the other DLLs (the main thread
 and the GPU thread are the next costs once the step is faster), a longer play test of the
 regenerated simulator in later maps.
 
