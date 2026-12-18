@@ -338,7 +338,8 @@ new title frames). Evidence in `runs/framerate` (git-ignored). RTX 3070 laptop, 
 | Setting | God view (Map 1) |
 | --- | --- |
 | default vblanks (60 Hz) | 30.0 fps, flat |
-| `vblank_rate=120`, 1x | mostly 60.0; 58 average, dips to 52 |
+| `vblank_rate=120`, 1x | 58 average: 60 half the time, 55-59 most of the rest, dips to 52 |
+| `vblank_rate=240` (120 target), 1x | menus 98-120; god view 83 average (78-87); same earth test result as 30 fps |
 | `vblank_rate=120`, 2x | 59 average, dips to 52 |
 | `vblank_rate=120`, 3x | 30 average (27-31): GPU-bound, vsync drops to the next step |
 | `vsync=false` (unlocked) | 30-195 fps, mostly 40-80 in the god view; uneven |
@@ -354,7 +355,7 @@ fps (`scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt`):
 
 Not verified yet: lava and water levels later in the game (the original PC release's community
 FPS unlocker reported lava acting oddly when unlocked), long play sessions, audio sync at 60,
-120 fps (this machine cannot hold it). Play at 60 and report anything that looks fast or slow.
+120 fps (the god view reaches about 83 here; 1x and 2x run at the same rate, so the limit is not the GPU). Play at 60 and report anything that looks fast or slow.
 
 Dead end, for the record: `sub_821EC820` looks like the game clock (real-time step clamped to
 0.1667 s, game time at 0x829B0730) and runs once per frame, but its enable flag (0x82998038) is
