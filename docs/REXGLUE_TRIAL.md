@@ -483,10 +483,8 @@ on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and f
 - FXAA (`gpu.xenos.swap_post_effect=fxaa`, SDK) checked: renders correctly, 60 fps.
 - Mouse cursor hides after 2 s idle (`ui.cursor_timeout` = 2 at the title layer). The F4 settings
   overlay (SDK) lists the `fromdust` options, so the frame rate can be changed in game.
-- Ultrawide, not done: a 21:9 video mode (`ui.video_mode_width=1680`, `present_aspect=21:9`) only
-  stretches the 16:9 image (logo and map icons wide, `runs/options/ultrawide_stretched.png`). The
-  game renders at a fixed 1024x600 with a 16:9 projection; real ultrawide needs the render size and
-  the projection patched, and the HUD kept at 16:9.
+- Ultrawide: first tried a 21:9 video mode (`ui.video_mode_width=1680`, `present_aspect=21:9`),
+  which only stretches the 16:9 image. Done properly on 2026-12-19, see below.
 
 ## Straight to the title, skip and fast forward cinematics (2026-12-19)
 
@@ -506,6 +504,41 @@ on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and f
   of about 12. It speeds up play too. The real speed is capped by the host: the title at 4x shows
   about 175 fps instead of 60.
 - SDL3 is linked to the exe for the key read (the SDK ships `SDL3.lib` and stages the DLL).
+
+
+## Ultrawide (2026-12-19)
+
+`fromdust.aspect_ratio` (W:H such as `21:9` or `32:9`; empty = original 16:9). The 3D view widens
+(Hor+: same vertical view, more at the sides), the HUD and menus stay 16:9 in the middle, and
+videos are shown at 16:9 with side bars. Tested at 21:9 (1260x540 window) and 32:9 (1920x540): title,
+menu, map screen, Map 1 opening video and Map 1/Map 3 god view; 60 fps at 21:9 like at 16:9.
+
+How it was found:
+- The `K3D_ScreenRatio` config (display object `[0x82638B58] + 4`, enum: 1 = 4:3, 2 = 2.4, 3 = 16:9,
+  4 = 16:10, table in `sub_82105410`) is not what the 3D camera uses: forcing it changes nothing.
+  Patching the float candidates for 1024/600 in memory did nothing either.
+- A memory scan for perspective matrices in the god view found them with m11 / m00 = 1.7067 =
+  1024 / 600: the projection takes its aspect from the render size (`[0x82638B58] + 0x2C / + 0x30`).
+- A write watch (guest page read-only, vectored exception handler, host RIP mapped with a linker
+  map) on one of them led to `sub_8215C458` (copies the view's matrices into shader constants), and a
+  second watch on its source (`[0x826387DC] + 0x90`) to `sub_8210B038(view, projection, ...)`, which
+  copies a finished projection into a view. Both experiments were removed after use.
+
+The hook on `sub_8210B038` (src/fromdust_hooks.cpp), before the copy:
+- a perspective matrix (m23 = +-1, m33 = 0) whose m11 / m00 is the render aspect gets
+  m00 = m11 / target (and m20 scaled the same); shadow and other projections have another aspect;
+- the Flash UI's orthographic 1280x720 matrix (m00 = 2/1280, m11 = -2/720, from the caller at
+  0x82171018) gets m00 and m30 times (16/9) / target, so the HUD, menus and subtitles keep their
+  shape in a centered 16:9 area.
+The 1024x600 image is then presented at the target aspect (`gpu.xenos.present_aspect`, set from the
+clock thread in src/main.cpp). Bink videos are drawn to the whole frame without these matrices, so
+while one is open (BinkOpen `sub_82607B60` / BinkClose `sub_826083E8` hooks count them) the
+presentation switches to 16:9.
+
+Notes: the 1024 render width is spread over the wider screen; `gpu.resolution_scale_x` higher than
+`_y` gives back horizontal detail: 3 x 2 at 21:9 works but runs at about 41 fps in the god view on the
+RTX 3070 laptop (2 x 2 holds 60); one 3 x 2 run lost a key press at the title. No culling at the new edges was seen in
+the tested scenes.
 
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 

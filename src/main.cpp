@@ -55,12 +55,15 @@ void LogFrameRate(std::stop_token stop, std::string path) {
 // videos (which the video hook cuts to one frame). The clock runs 16x from launch until the
 // title asks for the save, or 1.5 s after the second video opened (by then the Bink screen is
 // over), or 30 s at most.
+rex::SettingsRegistry* g_registry = nullptr;
+
 void ControlClock(std::stop_token stop) {
   const FromdustSettings& settings = GetFromdustSettings();
   const auto start = std::chrono::steady_clock::now();
   bool booting = settings.skip_intro.Get();
   double applied = 1.0;
   std::string key_name;
+  std::string present_aspect = "?";
   SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
@@ -88,6 +91,18 @@ void ControlClock(std::stop_token stop) {
                                                : 0;
       if (rex::hid::IInputSystem* input = mask ? REX_INPUT() : nullptr) {
         if (auto reading = input->GetState(0)) held = (reading->state.buttons & mask) != 0;
+      }
+    }
+    // Present at fromdust.aspect_ratio, but at 16:9 while a video is open (videos are drawn to
+    // the full 16:9 frame, not through the widened projection).
+    {
+      std::string want = settings.aspect_ratio.Get();
+      unsigned w = 0, h = 0;
+      if (std::sscanf(want.c_str(), "%u:%u", &w, &h) != 2 || !w || !h || w > 64 || h > 64) want.clear();
+      if (!want.empty() && FromdustVideoOpen()) want = "16:9";
+      if (want != present_aspect && g_registry) {
+        (void)g_registry->SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect", want);
+        present_aspect = want;
       }
     }
     const double scale = booting ? 16.0 : held ? settings.fast_forward_speed.Get() : 1.0;
@@ -151,8 +166,16 @@ class FromdustApp : public rex::app::TitleApp {
     // gpu.vblank_rate in the config file or on the command line still wins. Applies at once when
     // the setting changes, also from the settings overlay.
     rex::SettingsRegistry* registry = &settings;
+    g_registry = registry;
     fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
       (void)registry->SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
+    });
+    // fromdust.aspect_ratio "W:H": widen the 3D projection (hook on sub_8210B038) and present the
+    // image at that ratio. Anything else turns it off.
+    aspect_binding_ = GetFromdustSettings().aspect_ratio.Bind([](const std::string& ratio) {
+      unsigned w = 0, h = 0;
+      const bool ok = std::sscanf(ratio.c_str(), "%u:%u", &w, &h) == 2 && w && h && w <= 64 && h <= 64;
+      SetFromdustAspect(ok ? float(w) / float(h) : 0.0f);
     });
     return {};
   }
@@ -172,6 +195,7 @@ class FromdustApp : public rex::app::TitleApp {
 
  private:
   rex::ScopeGuard fps_binding_;
+  rex::ScopeGuard aspect_binding_;
   std::jthread fps_log_;
   std::jthread clock_control_;
 };

@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +23,11 @@ uint32_t Load32(uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
     return _byteswap_ulong(v);
+}
+
+void Store32(uint8_t* base, uint32_t address, uint32_t value) {
+    value = _byteswap_ulong(value);
+    std::memcpy(base + address, &value, 4);
 }
 
 // FROMDUST_SAVE_LOG=<file> appends a line for every save request and every save file load.
@@ -103,11 +109,6 @@ REX_EXTERN(__imp__sub_825C9B40);
 
 namespace {
 
-void Store32(uint8_t* base, uint32_t address, uint32_t value) {
-    value = _byteswap_ulong(value);
-    std::memcpy(base + address, &value, 4);
-}
-
 constexpr uint32_t kSaveSize = 2992;
 constexpr uint32_t kMapFlags = 0x78, kMapCount = 13;
 constexpr uint32_t kChallengeFlags = 0x290, kChallengeCount = 30;
@@ -158,6 +159,7 @@ REX_HOOK_RAW(sub_825C9B40) {
 // - skip_cinematics: every later video.
 namespace {
 std::atomic<int> g_boot_videos{0};
+std::atomic<int> g_open_videos{0};
 std::atomic<int64_t> g_last_boot_video_ms{0};
 
 int64_t NowMs() {
@@ -176,6 +178,7 @@ REX_HOOK_RAW(sub_82607B60) {
     __imp__sub_82607B60(ctx, base);
     uint32_t bink = ctx.r3.u32;
     if (!bink) return;
+    g_open_videos.fetch_add(1);
     const FromdustSettings& settings = GetFromdustSettings();
     bool boot = !g_title_reached.load() && g_boot_videos.load() < 2;
     if (boot) {
@@ -189,4 +192,77 @@ REX_HOOK_RAW(sub_82607B60) {
         std::fflush(log);
     }
     Store32(base, bink + 8, 1);
+}
+
+// Option fromdust.aspect_ratio: ultrawide (Hor+).
+//
+// The game builds each view's projection and hands it to sub_8210B038(view, projection, ...),
+// which copies it into the view object (the god view's lands at [0x826387DC] + 0x90; found with a
+// write watch on the shader-constant copy made by sub_8215C458). The 3D projection uses the
+// render size as its aspect: m11 / m00 = 1024 / 600 (K3D display object [0x82638B58] + 0x2C,
+// + 0x30). When the option is set, a perspective matrix (m23 = +-1, m33 = 0) with exactly that
+// aspect gets m00 = m11 / target before the copy, so the view widens and keeps its height.
+// Shadow and other projections have another aspect and stay untouched. The 1024x600 image is
+// then presented at the target aspect (gpu.xenos.present_aspect, src/main.cpp).
+namespace {
+std::atomic<float> g_target_aspect{0.0f};
+
+float LoadFloat(uint8_t* base, uint32_t address) {
+    uint32_t v = Load32(base, address);
+    float f;
+    std::memcpy(&f, &v, 4);
+    return f;
+}
+
+void StoreFloat(uint8_t* base, uint32_t address, float f) {
+    uint32_t v;
+    std::memcpy(&v, &f, 4);
+    Store32(base, address, v);
+}
+}  // namespace
+
+void SetFromdustAspect(float aspect) {
+    g_target_aspect.store(aspect);
+}
+
+REX_EXTERN(__imp__sub_8210B038);
+
+REX_HOOK_RAW(sub_8210B038) {
+    const float target = g_target_aspect.load();
+    const uint32_t m = ctx.r4.u32;
+    const uint32_t k3d = Load32(base, 0x82638B58);
+    if (target > 0 && m && k3d) {
+        const float m00 = LoadFloat(base, m), m11 = LoadFloat(base, m + 20);
+        const float m23 = LoadFloat(base, m + 44), m33 = LoadFloat(base, m + 60);
+        const uint32_t width = Load32(base, k3d + 0x2C), height = Load32(base, k3d + 0x30);
+        if (width && height && m00 > 0 && m33 == 0 && std::fabs(std::fabs(m23) - 1) < 1e-4f) {
+            const float screen = float(width) / float(height);
+            if (std::fabs(m11 / m00 - screen) < 1e-3f * screen) {
+                const float new_m00 = m11 / target;
+                StoreFloat(base, m + 32, LoadFloat(base, m + 32) * (new_m00 / m00));  // m20, off-center
+                StoreFloat(base, m, new_m00);
+            }
+        }
+        // The Flash UI (HUD, menus, subtitles) is drawn with an orthographic 1280x720 projection
+        // (m00 = 2/1280, m11 = -2/720, m30 = -1). It is narrowed to a centered 16:9 area.
+        if (m33 == 1 && m23 == 0 && std::fabs(m00 * 1280 - 2) < 1e-4f && std::fabs(m11 * 720 + 2) < 1e-4f) {
+            const float scale = (16.0f / 9.0f) / target;
+            StoreFloat(base, m, m00 * scale);
+            StoreFloat(base, m + 48, LoadFloat(base, m + 48) * scale);  // m30
+        }
+    }
+    __imp__sub_8210B038(ctx, base);
+}
+
+// BinkClose (sub_826083E8): with the open count from the BinkOpen hook, tells src/main.cpp when a
+// video is on screen, so fromdust.aspect_ratio presents it at 16:9 instead of stretched.
+REX_EXTERN(__imp__sub_826083E8);
+
+REX_HOOK_RAW(sub_826083E8) {
+    if (ctx.r3.u32 && g_open_videos.load() > 0) g_open_videos.fetch_sub(1);
+    __imp__sub_826083E8(ctx, base);
+}
+
+bool FromdustVideoOpen() {
+    return g_open_videos.load() > 0;
 }
