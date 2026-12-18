@@ -8,6 +8,7 @@
 
 #include <rex/ppc/hook.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +25,9 @@ uint32_t Load32(uint8_t* base, uint32_t address) {
 }
 
 // FROMDUST_SAVE_LOG=<file> appends a line for every save request and every save file load.
+// Set at the first save request, which comes from the title screen.
+std::atomic<bool> g_title_reached{false};
+
 FILE* SaveLog() {
     static FILE* file = [] {
         char* value = nullptr;
@@ -54,6 +58,7 @@ FILE* SaveLog() {
 REX_EXTERN(__imp__sub_8257EE50);
 
 REX_HOOK_RAW(sub_8257EE50) {
+    g_title_reached.store(true);
     uint32_t manager = ctx.r3.u32, user = ctx.r4.u32;
     uint32_t state_address = manager + 384 * (user + 5);
     int waited_ms = 0;
@@ -137,6 +142,30 @@ REX_HOOK_RAW(sub_825C9B40) {
     if (FILE* log = SaveLog()) {
         std::fprintf(log, "unlock_all_levels: maps %s, challenges %s\n", maps ? "unlocked" : "layout not recognised",
                      challenges ? "unlocked" : "layout not recognised");
+        std::fflush(log);
+    }
+}
+
+// Option fromdust.skip_intro_videos: skip the Ubisoft and Dolby logo videos at boot.
+//
+// The game opens its videos through BinkOpen (sub_82607B60, from the wrapper sub_822A7380). The
+// boot plays two before the title: the Ubisoft logo (179 frames) and the Dolby logo (119), both
+// 1280x720. Making the open fail leaves the boot on a black screen, so instead each of those two
+// gets a frame count of 1 (HBINK + 8) right after it opens: it shows one frame and the game moves
+// on as when a video ends. Only the first two videos, and only before the first save request (the
+// title screen), are touched; story cinematics play in full. The ESRB and Bink screens are
+// pictures, not videos, and still show. Boot to the title: about 11 s instead of 20.
+REX_EXTERN(__imp__sub_82607B60);
+
+REX_HOOK_RAW(sub_82607B60) {
+    __imp__sub_82607B60(ctx, base);
+    static std::atomic<int> boot_videos{0};
+    uint32_t bink = ctx.r3.u32;
+    if (!bink || g_title_reached.load() || boot_videos.fetch_add(1) >= 2) return;
+    if (!GetFromdustSettings().skip_intro_videos.Get()) return;
+    Store32(base, bink + 8, 1);
+    if (FILE* log = SaveLog()) {
+        std::fprintf(log, "skip_intro_videos: boot video %u x %u skipped\n", Load32(base, bink), Load32(base, bink + 4));
         std::fflush(log);
     }
 }

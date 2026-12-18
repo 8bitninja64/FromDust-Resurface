@@ -23,6 +23,19 @@ No game files or generated code are in this repository. You need your own copy o
 - Cheat `--fromdust.unlock_all_levels=true` unlocks all 13 maps and 30 challenges; every map
   was loaded and played at 60 fps with it.
 
+## Options
+
+Put these on the command line (`--fromdust.fps=120`) or in the config file under `[fromdust]`.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `fromdust.fps` | `60` | Frame rate target, 30 (original) to 240. About 113 fps is reached at 120 in the god view. |
+| `fromdust.skip_intro_videos` | `true` | Skips the Ubisoft and Dolby logo videos: the title appears after about 11 s instead of 20. |
+| `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
+| `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
+| `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
+| `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |
+
 ## Build and run
 
 ```powershell

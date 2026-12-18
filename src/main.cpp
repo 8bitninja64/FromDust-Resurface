@@ -81,13 +81,20 @@ class FromdustApp : public rex::app::TitleApp {
     // trial ("Unlock full game" in the main menu). Title layer: the config file and the
     // command line can still change it.
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "kernel.license_mask", "1"));
-    // 60 fps by default. The title presents every second vblank (30 fps on a 60 Hz console);
-    // 120 Hz vblanks make that 60 fps. Game speed, the terrain/water simulation, controls and
-    // videos all follow real time, checked against 30 fps (docs/REXGLUE_TRIAL.md, "Frame rate").
-    // gpu.vblank_rate in the config file or on the command line overrides it: 60 = the original
-    // 30 fps, 240 = 120 fps. With gpu.vsync=false the vblanks run at 1 kHz and the rate is
-    // unlocked.
-    return settings.SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", "120");
+    // 16x anisotropic filtering (the SDK default is 4x): sharper terrain at grazing angles, the
+    // god view looks across the ground all the time. gpu.anisotropic_override changes it.
+    REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "gpu.anisotropic_override", "5"));
+    // fromdust.fps (60 by default). The title presents every second vblank (30 fps on a 60 Hz
+    // console), so the guest vblank rate is twice the target. Game speed, the terrain/water
+    // simulation, controls and videos all follow real time, checked against 30 fps
+    // (docs/REXGLUE_TRIAL.md, "Frame rate"). Written at the title layer, so an explicit
+    // gpu.vblank_rate in the config file or on the command line still wins. Applies at once when
+    // the setting changes, also from the settings overlay.
+    rex::SettingsRegistry* registry = &settings;
+    fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
+      (void)registry->SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
+    });
+    return {};
   }
 
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
@@ -102,6 +109,7 @@ class FromdustApp : public rex::app::TitleApp {
   }
 
  private:
+  rex::ScopeGuard fps_binding_;
   std::jthread fps_log_;
 };
 

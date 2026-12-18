@@ -466,6 +466,22 @@ on the map screen is right x5 = maps 2-6, down = 7, left x6 = 8-13; sheets and f
 - The map 9 run failed once (a menu press was lost and the cursor taps moved in the main
   menu); it passed when run again.
 
+## Options added (2026-12-18)
+
+- `fromdust.fps` (default 60, 30-240): sets `gpu.vblank_rate` to twice the value at the title
+  layer through a `Bind`, so it also applies when changed at run time, and an explicit
+  `gpu.vblank_rate` still wins. Measured in the god view: 30 -> 30.4, 120 -> 112.8.
+- `fromdust.skip_intro_videos` (default on): hooks BinkOpen (`sub_82607B60`, called only from the
+  video wrapper `sub_822A7380`, found from Bink's "Not a Bink file." string in `sub_82606290`). The
+  boot plays two videos before the title (Ubisoft logo 179 frames, Dolby 119, both 1280x720);
+  each gets frame count 1 (HBINK + 8) right after it opens. Making the open fail instead left the
+  boot on a black screen. Only the first two videos and only before the first save request (title)
+  are touched. Title after about 11 s instead of 20; a fresh-profile run into Map 1 still works.
+  The ESRB and Bink screens are not videos and still show.
+- `gpu.anisotropic_override` = 5 (16x) at the title layer; same 60 fps at 2x resolution, no visible
+  change in the dark Map 1 scene.
+- FXAA (`gpu.xenos.swap_post_effect=fxaa`, SDK) checked: renders correctly, 60 fps.
+
 ## Recommendation (revised 2026-12-18): switch to ReXGlue
 
 With the terrain fixed, ReXGlue matches the reference video on every scene checked (title,
