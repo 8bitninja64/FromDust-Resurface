@@ -16,7 +16,7 @@ endif ()
 rexglue_project(fromdust OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp)
+set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp src/fromdust_mouse.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(fromdust_common OBJECT ${FROMDUST_HOST_SOURCES})

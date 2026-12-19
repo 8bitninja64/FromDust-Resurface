@@ -6,6 +6,8 @@
 //   sleep SECONDS            wait (fractions allowed)
 //   press KEY [MS]           key down, wait MS (default 200), key up
 //   hold KEY / release KEY   key down / key up
+//   move FX FY               move the mouse pointer to a fraction of the client area
+//   mmove DX DY              relative mouse motion in pixels (what a locked pointer reads)
 //   shot NAME                save the window's client area as <output>/NAME.png
 //   wait_window SECONDS      wait up to SECONDS for the window to appear
 // KEY is a virtual-key name: a letter or digit, space, return, tab, escape, up, down,
@@ -218,6 +220,35 @@ int main(int argc, char** argv) {
             sendKey(window, key, true);
             std::this_thread::sleep_for(std::chrono::milliseconds(ms));
             sendKey(window, key, false);
+        } else if (command == "mmove") {
+            // mmove DX DY: relative mouse motion in pixels (raw input), in 10 steps over 150 ms.
+            int dx = std::atoi(argument.c_str()), dy = 0;
+            words >> dy;
+            focusWindow(window);
+            for (int step = 0; step < 10; ++step) {
+                INPUT motion{};
+                motion.type = INPUT_MOUSE;
+                motion.mi.dx = dx * (step + 1) / 10 - dx * step / 10;
+                motion.mi.dy = dy * (step + 1) / 10 - dy * step / 10;
+                motion.mi.dwFlags = MOUSEEVENTF_MOVE;
+                SendInput(1, &motion, sizeof(motion));
+                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            }
+        } else if (command == "move") {
+            // move FX FY: pointer to a fraction of the client area, in a few steps (motion events).
+            double fx = std::atof(argument.c_str()), fy = 0.5;
+            words >> fy;
+            focusWindow(window);
+            RECT client{};
+            GetClientRect(window, &client);
+            POINT from{};
+            GetCursorPos(&from);
+            POINT to{LONG(fx * client.right), LONG(fy * client.bottom)};
+            ClientToScreen(window, &to);
+            for (int step = 1; step <= 10; ++step) {
+                SetCursorPos(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10);
+                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            }
         } else if (command == "hold") {
             sendKey(window, virtualKey(argument), true);
         } else if (command == "release") {

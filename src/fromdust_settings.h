@@ -35,6 +35,12 @@ class FromdustSettings final : public rex::SettingOwner {
   REX_SETTING(std::string, aspect_ratio, "auto",
               "Aspect ratio: auto (follow the window), W:H such as 21:9, or original");
 
+  // The Breath follows the mouse pointer in the god view (src/fromdust_mouse.cpp). Moving the
+  // mouse hands it control, the left stick or WASD takes it back.
+  REX_SETTING(bool, mouse_cursor, true, "The Breath follows the mouse");
+  REX_SETTING(f64, mouse_sensitivity, 1.0, "Mouse speed for the Breath (1 = moves with the hand)",
+              rex::Range{0.1, 5.0});
+
   REX_SETTING(bool, unlock_all_levels, false,
               "Cheat: unlock all 13 story maps and all 30 challenges (kept in the save)");
 };
@@ -51,6 +57,10 @@ FromdustBootProgress GetFromdustBootProgress();
 
 // Target aspect ratio for the 3D projection (0 = the game's own), from fromdust.aspect_ratio.
 void SetFromdustAspect(float aspect);
+// The aspect ratio the image is presented at, for mapping the mouse pointer (src/fromdust_mouse.cpp).
+void SetFromdustPresentAspect(float aspect);
+// True while the god view wants the mouse pointer locked (src/fromdust_mouse.cpp).
+bool FromdustMouseWantsLock();
 
 // True while a Bink video is open (src/fromdust_hooks.cpp).
 bool FromdustVideoOpen();

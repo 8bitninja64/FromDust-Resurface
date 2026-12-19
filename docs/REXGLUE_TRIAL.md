@@ -591,3 +591,32 @@ enters and leaves the global view. `tools/drive.cpp` gained `lmb` / `rmb`.
   81% and the main thread at 78% of a core, the three simulator workers near 48%: no single hot
   spot left.
 - `forward_stack_stores` on all modules: 156 vs 157, no gain, not kept.
+
+## The mouse moves the Breath (2026-12-19)
+
+`fromdust.mouse_cursor` (on) and `fromdust.mouse_sensitivity` (1.0), in `src/fromdust_mouse.cpp`.
+
+**Finding the cursor.**
+- Float diffing of the whole guest memory only found render copies (cursor vertex buffers in
+  physical memory, dust particles at 0x415Bxxxx).
+- The script natives (`IO_JoystickStickGet`, `CAM_View2Dto3D`...) are never called: dustai is
+  compiled script and calls the engine directly. The engine's stick read is `sub_82592D10(pad,
+  stick, out)`; dustai reads the left stick from 0x8A1FA5F8 into its pad object.
+- A marker stick value from that hook plus a memory scan found the pad object; a page-protection
+  read watch (VEH + single step, host RIP mapped back through the function tables) found the
+  reader `sub_8A1F4298`, the cursor update. It moves `[0x8A295318] + 1744` (x, y, z; z up) by the
+  stick-driven vector and keeps it on the map.
+- Main 3D view: `sub_8210B038` gets the view object in r3; after the copy, +272 is the view matrix
+  and +144 the projection (row vectors; +464 is their product).
+
+**Design.** An absolute pointer does not work: the camera keeps re-centring on the cursor, so a
+still pointer off-centre drags cursor and camera along without end. Instead the pointer is locked
+in the god view and the hook moves the cursor's screen position by the mouse motion, casts it
+back onto the plane at the cursor's height and writes the position. With the stick centred the
+game treats the cursor as idle and pulls it back to the nearest point of interest (the totem),
+so while the mouse moves the stick reads a small push (0.3) in the motion's direction; when the
+mouse stops the cursor settles like with a controller. Stick or WASD over 0.25 takes control back.
+
+**Checked** (`FROMDUST_MOUSE_LOG`): each motion step lands the cursor where the projected target
+was (screen error under 0.005 NDC plus the small push), left/right/forward/back on Map 1,
+camera follows, pointer free in menus.

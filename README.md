@@ -47,7 +47,7 @@ On by default, next to any controller:
 
 | Action | Keys | Controller |
 | --- | --- | --- |
-| Move the cursor (the Breath) | W A S D | left stick |
+| Move the cursor (the Breath) | mouse, or W A S D | left stick |
 | Speed up the cursor | Shift | X |
 | Absorb matter | left mouse | LT |
 | Release matter (both buttons: release all) | right mouse | RT |
@@ -61,7 +61,7 @@ On by default, next to any controller:
 | Pause | Return | Start |
 | Fast forward | F6 | (`fromdust.fast_forward_button`) |
 
-Rebind with the `hid.keybind_*` settings (in the config file or the settings overlay); `hid.mnk_mouse = true` turns the camera with the mouse instead.
+In the god view the mouse pointer is captured and moves the Breath at screen speed (`fromdust.mouse_sensitivity`, default 1); the camera follows it as with the stick. Moving the stick or WASD takes over, moving the mouse takes it back; menus and overlays free the pointer. `fromdust.mouse_cursor = false` turns this off. Rebind keys with the `hid.keybind_*` settings (config file or settings overlay).
 
 ## Build and run
 

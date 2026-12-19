@@ -227,18 +227,25 @@ void SetFromdustAspect(float aspect) {
 
 REX_EXTERN(__imp__sub_8210B038);
 
+void FromdustMouseCaptureView(uint8_t* base, uint32_t view_object);
+
 REX_HOOK_RAW(sub_8210B038) {
     const float target = g_target_aspect.load();
     const uint32_t m = ctx.r4.u32;
     const uint32_t k3d = Load32(base, 0x82638B58);
-    if (target > 0 && m && k3d) {
+    const uint32_t view_object = ctx.r3.u32;
+    bool main_view = false;
+    if (m && k3d) {
         const float m00 = LoadFloat(base, m), m11 = LoadFloat(base, m + 20);
         const float m23 = LoadFloat(base, m + 44), m33 = LoadFloat(base, m + 60);
         const uint32_t width = Load32(base, k3d + 0x2C), height = Load32(base, k3d + 0x30);
         if (width && height && m00 > 0 && m33 == 0 && std::fabs(std::fabs(m23) - 1) < 1e-4f) {
             const float screen = float(width) / float(height);
             if (std::fabs(m11 / m00 - screen) < 1e-3f * screen) {
-                if (target >= screen) {
+                main_view = true;
+                if (target <= 0) {
+                    // fromdust.aspect_ratio = original: the game's own view.
+                } else if (target >= screen) {
                     // Wider (16:9 too: the game shows its 1024x600 image 4% stretched): Hor+.
                     const float new_m00 = m11 / target;
                     StoreFloat(base, m + 32, LoadFloat(base, m + 32) * (new_m00 / m00));  // m20, off-center
@@ -253,7 +260,7 @@ REX_HOOK_RAW(sub_8210B038) {
         }
         // The Flash UI (HUD, menus, subtitles) is drawn with an orthographic 1280x720 projection
         // (m00 = 2/1280, m11 = -2/720, m30 = -1, m31 = 1). It is fitted to a centered 16:9 area.
-        if (m33 == 1 && m23 == 0 && std::fabs(m00 * 1280 - 2) < 1e-4f && std::fabs(m11 * 720 + 2) < 1e-4f) {
+        if (target > 0 && m33 == 1 && m23 == 0 && std::fabs(m00 * 1280 - 2) < 1e-4f && std::fabs(m11 * 720 + 2) < 1e-4f) {
             if (target > 16.0f / 9.0f) {
                 const float scale = (16.0f / 9.0f) / target;
                 StoreFloat(base, m, m00 * scale);
@@ -266,6 +273,7 @@ REX_HOOK_RAW(sub_8210B038) {
         }
     }
     __imp__sub_8210B038(ctx, base);
+    if (main_view) FromdustMouseCaptureView(base, view_object);
 }
 
 // BinkClose (sub_826083E8): with the open count from the BinkOpen hook, tells src/main.cpp when a

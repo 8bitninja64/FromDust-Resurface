@@ -102,6 +102,8 @@ void UpdateAspect(std::string& presented) {
   SetFromdustAspect(w && h ? float(w) / float(h) : 0.0f);
   std::string want = w && h ? std::to_string(w) + ":" + std::to_string(h) : std::string();
   if (!want.empty() && FromdustVideoOpen()) want = "16:9";
+  // Empty presents at the game's own 16:9.
+  SetFromdustPresentAspect(w && h && !FromdustVideoOpen() ? float(w) / float(h) : 16.0f / 9.0f);
   if (want != presented && g_registry) {
     (void)g_registry->SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect", want);
     presented = want;
@@ -115,6 +117,7 @@ void ControlClock(std::stop_token stop) {
   double applied = 1.0;
   std::string key_name;
   std::string present_aspect = "?";
+  bool pointer_locked = false;
   SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
@@ -145,6 +148,17 @@ void ControlClock(std::stop_token stop) {
       }
     }
     UpdateAspect(present_aspect);
+    // fromdust.mouse_cursor: lock the pointer in the god view, so the mouse moves the Breath by
+    // motion (src/fromdust_mouse.cpp); free it everywhere else.
+    {
+      const bool lock = FromdustMouseWantsLock();
+      if (lock != pointer_locked) {
+        if (rex::hid::IInputSystem* input = REX_INPUT()) {
+          input->SetPointerMode(lock ? rex::PointerMode::kLocked : rex::PointerMode::kFree);
+          pointer_locked = lock;
+        }
+      }
+    }
     const double scale = booting ? 16.0 : held ? settings.fast_forward_speed.Get() : 1.0;
     if (scale != applied) {
       rex::Clock::SetGuestTimeScalar(scale);
