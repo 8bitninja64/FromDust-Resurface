@@ -29,10 +29,11 @@ class FromdustSettings final : public rex::SettingOwner {
 
   // Cheat: every story map and every challenge is unlocked when the save loads. The game keeps
   // the unlocks in its save, so they stay after the next autosave even with the cheat off.
-  // Ultrawide: the 3D view widens to this aspect ratio and the image is presented at it. Empty
-  // keeps the original 16:9 (src/fromdust_hooks.cpp, src/main.cpp).
-  REX_SETTING(std::string, aspect_ratio, "",
-              "Aspect ratio as W:H, such as 21:9 or 32:9, for ultrawide screens; empty = 16:9");
+  // Screen shape: the 3D view fits this aspect ratio (wider: more at the sides; narrower such as
+  // 16:10: more height), the HUD and menus stay 16:9 in the middle (src/fromdust_hooks.cpp,
+  // src/main.cpp).
+  REX_SETTING(std::string, aspect_ratio, "auto",
+              "Aspect ratio: auto (follow the window), W:H such as 21:9, or original");
 
   REX_SETTING(bool, unlock_all_levels, false,
               "Cheat: unlock all 13 story maps and all 30 challenges (kept in the save)");

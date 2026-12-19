@@ -10,10 +10,13 @@
 #include <rex/hid/pad.h>
 
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <numeric>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -57,6 +60,53 @@ void LogFrameRate(std::stop_token stop, std::string path) {
 // over), or 30 s at most.
 rex::SettingsRegistry* g_registry = nullptr;
 
+// fromdust.aspect_ratio: "auto" follows the window, "W:H" is fixed, "original" (or empty) keeps the
+// game's own projection, which shows the 1024x600 image 4% stretched on a 16:9 screen. The
+// projection hook (sub_8210B038, src/fromdust_hooks.cpp) gets the ratio; the image is presented
+// at it, but at 16:9 while a video is open (videos fill the 16:9 frame, not the projection).
+void UpdateAspect(std::string& presented) {
+  const std::string& setting = GetFromdustSettings().aspect_ratio.Get();
+  unsigned w = 0, h = 0;
+  if (setting == "auto") {
+    static SDL_Window* window = nullptr;
+    if (!window) {
+      int count = 0;
+      if (SDL_Window** windows = SDL_GetWindows(&count)) {
+        if (count > 0) window = windows[0];
+        SDL_free(windows);
+      }
+    }
+    int pw = 0, ph = 0;
+    if (window && SDL_GetWindowSizeInPixels(window, &pw, &ph) && pw > 0 && ph > 0) {
+      w = unsigned(pw);
+      h = unsigned(ph);
+    } else {
+      w = 16;
+      h = 9;
+    }
+  } else if (std::sscanf(setting.c_str(), "%u:%u", &w, &h) != 2) {
+    w = h = 0;
+  }
+  // Reduce to the presenter's limits: terms up to 4095, at most 4:1 either way here.
+  if (w && h) {
+    const unsigned g = std::gcd(w, h);
+    w /= g;
+    h /= g;
+    while (w > 4095 || h > 4095) {
+      w = (w + 1) / 2;
+      h = (h + 1) / 2;
+    }
+    if (!w || !h || w > 4 * h || h > 4 * w) w = h = 0;
+  }
+  SetFromdustAspect(w && h ? float(w) / float(h) : 0.0f);
+  std::string want = w && h ? std::to_string(w) + ":" + std::to_string(h) : std::string();
+  if (!want.empty() && FromdustVideoOpen()) want = "16:9";
+  if (want != presented && g_registry) {
+    (void)g_registry->SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect", want);
+    presented = want;
+  }
+}
+
 void ControlClock(std::stop_token stop) {
   const FromdustSettings& settings = GetFromdustSettings();
   const auto start = std::chrono::steady_clock::now();
@@ -93,18 +143,7 @@ void ControlClock(std::stop_token stop) {
         if (auto reading = input->GetState(0)) held = (reading->state.buttons & mask) != 0;
       }
     }
-    // Present at fromdust.aspect_ratio, but at 16:9 while a video is open (videos are drawn to
-    // the full 16:9 frame, not through the widened projection).
-    {
-      std::string want = settings.aspect_ratio.Get();
-      unsigned w = 0, h = 0;
-      if (std::sscanf(want.c_str(), "%u:%u", &w, &h) != 2 || !w || !h || w > 64 || h > 64) want.clear();
-      if (!want.empty() && FromdustVideoOpen()) want = "16:9";
-      if (want != present_aspect && g_registry) {
-        (void)g_registry->SetText(rex::SettingLayer::kTitle, "gpu.xenos.present_aspect", want);
-        present_aspect = want;
-      }
-    }
+    UpdateAspect(present_aspect);
     const double scale = booting ? 16.0 : held ? settings.fast_forward_speed.Get() : 1.0;
     if (scale != applied) {
       rex::Clock::SetGuestTimeScalar(scale);
@@ -170,13 +209,6 @@ class FromdustApp : public rex::app::TitleApp {
     fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
       (void)registry->SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
     });
-    // fromdust.aspect_ratio "W:H": widen the 3D projection (hook on sub_8210B038) and present the
-    // image at that ratio. Anything else turns it off.
-    aspect_binding_ = GetFromdustSettings().aspect_ratio.Bind([](const std::string& ratio) {
-      unsigned w = 0, h = 0;
-      const bool ok = std::sscanf(ratio.c_str(), "%u:%u", &w, &h) == 2 && w && h && w <= 64 && h <= 64;
-      SetFromdustAspect(ok ? float(w) / float(h) : 0.0f);
-    });
     return {};
   }
 
@@ -195,7 +227,6 @@ class FromdustApp : public rex::app::TitleApp {
 
  private:
   rex::ScopeGuard fps_binding_;
-  rex::ScopeGuard aspect_binding_;
   std::jthread fps_log_;
   std::jthread clock_control_;
 };

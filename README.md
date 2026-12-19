@@ -35,7 +35,7 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `fromdust.fast_forward_key` | `F6` | Hold to fast forward cinematics (and play). Any SDL key name; empty turns it off. |
 | `fromdust.fast_forward_button` | empty | Controller button for fast forward: `LS`, `RS` or `Back`. |
 | `fromdust.fast_forward_speed` | `4` | Fast forward speed, 1 to 16. |
-| `fromdust.aspect_ratio` | empty | Ultrawide, such as `21:9` or `32:9`: wider 3D view, HUD and menus kept at 16:9 in the middle. `gpu.resolution_scale_x` above `_y` sharpens the sides (3 x 2 ran at about 41 fps on the RTX 3070 laptop). |
+| `fromdust.aspect_ratio` | `auto` | `auto` follows the window: 16:9 without the original 4% stretch, wider screens (21:9, 32:9) see more at the sides, 16:10 (Steam Deck) more height; HUD and menus stay 16:9 in the middle. Or a fixed `W:H`, or `original` for the game's own view. `gpu.resolution_scale_x` above `_y` sharpens the sides (3 x 2 ran at about 41 fps on the RTX 3070 laptop). |
 | `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |

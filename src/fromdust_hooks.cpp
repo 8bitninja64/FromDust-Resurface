@@ -238,17 +238,31 @@ REX_HOOK_RAW(sub_8210B038) {
         if (width && height && m00 > 0 && m33 == 0 && std::fabs(std::fabs(m23) - 1) < 1e-4f) {
             const float screen = float(width) / float(height);
             if (std::fabs(m11 / m00 - screen) < 1e-3f * screen) {
-                const float new_m00 = m11 / target;
-                StoreFloat(base, m + 32, LoadFloat(base, m + 32) * (new_m00 / m00));  // m20, off-center
-                StoreFloat(base, m, new_m00);
+                if (target >= screen) {
+                    // Wider (16:9 too: the game shows its 1024x600 image 4% stretched): Hor+.
+                    const float new_m00 = m11 / target;
+                    StoreFloat(base, m + 32, LoadFloat(base, m + 32) * (new_m00 / m00));  // m20, off-center
+                    StoreFloat(base, m, new_m00);
+                } else {
+                    // Narrower, such as 16:10 (Steam Deck): keep the width, show more height (Vert+).
+                    const float new_m11 = m00 * target;
+                    StoreFloat(base, m + 36, LoadFloat(base, m + 36) * (new_m11 / m11));  // m21
+                    StoreFloat(base, m + 20, new_m11);
+                }
             }
         }
         // The Flash UI (HUD, menus, subtitles) is drawn with an orthographic 1280x720 projection
-        // (m00 = 2/1280, m11 = -2/720, m30 = -1). It is narrowed to a centered 16:9 area.
+        // (m00 = 2/1280, m11 = -2/720, m30 = -1, m31 = 1). It is fitted to a centered 16:9 area.
         if (m33 == 1 && m23 == 0 && std::fabs(m00 * 1280 - 2) < 1e-4f && std::fabs(m11 * 720 + 2) < 1e-4f) {
-            const float scale = (16.0f / 9.0f) / target;
-            StoreFloat(base, m, m00 * scale);
-            StoreFloat(base, m + 48, LoadFloat(base, m + 48) * scale);  // m30
+            if (target > 16.0f / 9.0f) {
+                const float scale = (16.0f / 9.0f) / target;
+                StoreFloat(base, m, m00 * scale);
+                StoreFloat(base, m + 48, LoadFloat(base, m + 48) * scale);  // m30
+            } else if (target < 16.0f / 9.0f) {
+                const float scale = target / (16.0f / 9.0f);
+                StoreFloat(base, m + 20, m11 * scale);
+                StoreFloat(base, m + 52, LoadFloat(base, m + 52) * scale);  // m31
+            }
         }
     }
     __imp__sub_8210B038(ctx, base);

@@ -555,3 +555,21 @@ Next steps in order:
    Recomp options from main.
 4. Offer the raw-16_16 fix upstream (rexglue/rexglue-sdk) once it is generalised (proper
    copy_dest_number packing in the full resolve), only with the user's approval.
+
+## Aspect ratio follows the window (2026-12-19)
+
+`fromdust.aspect_ratio` now defaults to `auto`: the window's pixel size (SDL, reduced by its
+GCD) sets both the projection hook's target and `gpu.xenos.present_aspect`. `W:H` still fixes it;
+`original` (or any other text) keeps the game's own projection.
+
+- **16:9.** The game builds its projection from the 1024x600 render target (aspect 1.7067) and the
+  image is presented at 16:9, so the original view is 4% stretched. `auto` widens it to 16:9;
+  the HUD is untouched (`runs/cmp169.png`, original left).
+- **Narrower than the render target (16:10, 4:3).** Vert+: m11 (and m21) shrink to `m00 * target`,
+  so the width is kept and more height shows. The Flash UI ortho is fitted to a centered 16:9
+  band the same way (m11 and m31 scaled by target / (16/9)).
+- **Wider.** Hor+ as before.
+- Videos still present at 16:9 while one is open.
+
+Checked at 960x540, 1280x800 and 1260x540 windows: title, menu and Map 1 god view correct,
+60 fps throughout.
