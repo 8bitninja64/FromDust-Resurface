@@ -9,7 +9,7 @@
 //   shot NAME                save the window's client area as <output>/NAME.png
 //   wait_window SECONDS      wait up to SECONDS for the window to appear
 // KEY is a virtual-key name: a letter or digit, space, return, tab, escape, up, down,
-// left, right, shift, backspace, or 0xNN. Keys go to the game as scan codes (SDL reads
+// left, right, shift, backspace, lmb, rmb (clicked at the window middle) or 0xNN. Keys go to the game as scan codes (SDL reads
 // scan codes), after bringing the window to the foreground.
 #define NOMINMAX
 #include <windows.h>
@@ -59,6 +59,7 @@ WORD virtualKey(std::string name) {
         {"space", VK_SPACE}, {"return", VK_RETURN}, {"enter", VK_RETURN}, {"tab", VK_TAB},
         {"escape", VK_ESCAPE}, {"up", VK_UP}, {"down", VK_DOWN}, {"left", VK_LEFT},
         {"right", VK_RIGHT}, {"shift", VK_SHIFT}, {"backspace", VK_BACK},
+        {"lmb", VK_LBUTTON}, {"rmb", VK_RBUTTON},
     };
     for (const auto& entry : table)
         if (name == entry.name) return entry.key;
@@ -86,6 +87,20 @@ void focusWindow(HWND window) {
 void sendKey(HWND window, WORD key, bool down) {
     if (!key) return;
     focusWindow(window);
+    if (key == VK_LBUTTON || key == VK_RBUTTON) {
+        // Mouse buttons are clicked at the middle of the window's client area.
+        RECT client{};
+        GetClientRect(window, &client);
+        POINT middle{client.right / 2, client.bottom / 2};
+        ClientToScreen(window, &middle);
+        SetCursorPos(middle.x, middle.y);
+        INPUT click{};
+        click.type = INPUT_MOUSE;
+        click.mi.dwFlags = key == VK_LBUTTON ? (down ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP)
+                                             : (down ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_RIGHTUP);
+        SendInput(1, &click, sizeof(click));
+        return;
+    }
     INPUT input{};
     input.type = INPUT_KEYBOARD;
     input.ki.wScan = WORD(MapVirtualKeyW(key, MAPVK_VK_TO_VSC));

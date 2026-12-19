@@ -573,3 +573,21 @@ GCD) sets both the projection hook's target and `gpu.xenos.present_aspect`. `W:H
 
 Checked at 960x540, 1280x800 and 1260x540 windows: title, menu and Map 1 god view correct,
 60 fps throughout.
+
+## Keyboard and mouse by default; frame rate headroom (2026-12-19)
+
+**Controls.** The SDK's keyboard and mouse gamepad (`hid.mnk_mode`) was off by default, so only
+the test runner could play without a controller. `src/main.cpp` now turns it on at the title
+layer with a layout taken from the game's own controls screen (Help & Options > Controls):
+left/right mouse = LT absorb / RT release, Q = LB, E = RB, Shift = X, 1-4 = D pad, WASD and the
+arrows keep the SDK defaults (cursor and camera). README lists the table. Checked in the Map 1
+god view: the left button takes sand, the right drops it, D and Shift+A move the cursor, E
+enters and leaves the global view. `tools/drive.cpp` gained `lmb` / `rmb`.
+
+**Frame rate.** God view, same save and script, default 1x resolution:
+- 120 target: holds 120 (one dip to 86 while loading).
+- 144 target: about 143.
+- 240 target (uncapped): 157 average. The sampler (2 passes/s) shows the GPU command thread at
+  81% and the main thread at 78% of a core, the three simulator workers near 48%: no single hot
+  spot left.
+- `forward_stack_stores` on all modules: 156 vs 157, no gain, not kept.

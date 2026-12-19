@@ -41,6 +41,28 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
 | `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |
 
+## Keyboard and mouse
+
+On by default, next to any controller:
+
+| Action | Keys | Controller |
+| --- | --- | --- |
+| Move the cursor (the Breath) | W A S D | left stick |
+| Speed up the cursor | Shift | X |
+| Absorb matter | left mouse | LT |
+| Release matter (both buttons: release all) | right mouse | RT |
+| Zoom in on the selected man | Q | LB |
+| Global view | E | RB |
+| Use a power | 1 2 3 4 | D pad |
+| Camera | arrow keys | right stick |
+| Send a man / confirm | Space | A |
+| Cancel / back | Backspace | B |
+| Memory of the Tribe | Tab | Back |
+| Pause | Return | Start |
+| Fast forward | F6 | (`fromdust.fast_forward_button`) |
+
+Rebind with the `hid.keybind_*` settings (in the config file or the settings overlay); `hid.mnk_mouse = true` turns the camera with the mouse instead.
+
 ## Build and run
 
 ```powershell

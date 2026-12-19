@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
+#include <utility>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -198,6 +199,24 @@ class FromdustApp : public rex::app::TitleApp {
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "gpu.anisotropic_override", "5"));
     // Hide the mouse cursor after 2 s without movement (the SDK default never hides it).
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "ui.cursor_timeout", "2"));
+    // Keyboard and mouse play by default (the SDK has it off), laid out for From Dust's controls
+    // (Help & Options > Controls): WASD move the Breath, left mouse absorbs (LT), right mouse
+    // releases (RT), Q zooms on the selected man (LB), E switches to the global view (RB), Shift
+    // speeds up the cursor (X), 1-4 pick a power (D pad), arrows move the camera, Space sends a
+    // man (A), Backspace cancels (B), Tab opens the Memory of the Tribe (Back), Return pauses.
+    // A controller keeps working alongside. Title layer, so the config file still wins.
+    for (const auto& [name, value] : {std::pair{"hid.mnk_mode", "true"},
+                                      {"hid.keybind_left_trigger", "LMB,I"},
+                                      {"hid.keybind_right_trigger", "RMB,O"},
+                                      {"hid.keybind_left_shoulder", "Q"},
+                                      {"hid.keybind_right_shoulder", "E"},
+                                      {"hid.keybind_x", "Shift,L"},
+                                      {"hid.keybind_dpad_up", "1,Shift+Up"},
+                                      {"hid.keybind_dpad_right", "2,Shift+Right"},
+                                      {"hid.keybind_dpad_down", "3,Shift+Down"},
+                                      {"hid.keybind_dpad_left", "4,Shift+Left"}}) {
+      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, name, value));
+    }
     // fromdust.fps (60 by default). The title presents every second vblank (30 fps on a 60 Hz
     // console), so the guest vblank rate is twice the target. Game speed, the terrain/water
     // simulation, controls and videos all follow real time, checked against 30 fps
