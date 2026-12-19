@@ -30,6 +30,8 @@ endif ()
 
 rexglue_setup_target(fromdust)
 target_link_libraries(fromdust PRIVATE fromdust_common)
+# Hooks in the game's menu code, which is the dustai module (a DLL of its own).
+target_sources(fromdust_dustai_x360_f PRIVATE src/fromdust_menu_page.cpp)
 # SDL3 (the SDK's shared copy) for the fast forward key in src/main.cpp and the controller in
 # the Recomp Settings menu (src/fromdust_menu.cpp).
 if (TARGET SDL3::SDL3)

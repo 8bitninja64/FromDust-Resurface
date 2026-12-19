@@ -25,13 +25,15 @@ No game files or generated code are in this repository. You need your own copy o
 
 ## Recomp Settings menu
 
-Press **F1** in game, or choose **Recomp Settings** in the main menu or the pause menu (it takes the
-place of Leaderboards, which needs Xbox LIVE). The menu changes the options below while the game runs
-and saves them to the config file at once: frame rate, aspect ratio, antialiasing, texture
-filtering, internal resolution (after a restart), V-sync, fullscreen, volume, the mouse cursor and
-its speed, keyboard and mouse, vibration, intro and cinematic skipping, fast forward speed and the
-unlock-all cheat. Keyboard, mouse and controller move through it; Esc, B or F1 closes it (the
-hotkey is `ui.bind.recomp`). The game gets no input while it is open.
+Choose **Recomp Settings** in the main menu or the pause menu (it takes the place of Leaderboards, which
+needs Xbox LIVE). It is part of the game's own menus: pick a category, then change a value with A or
+left/right; B goes back. **F1** opens the same settings in an overlay at any time; Esc, B or F1 closes
+it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open.
+
+Both change the options while the game runs and save them to the config file: frame rate, aspect ratio,
+internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, volume, the
+mouse cursor and its speed, keyboard and mouse, vibration, intro and cinematic skipping, fast forward
+speed and the unlock-all cheat.
 
 ## Options
 

@@ -629,8 +629,8 @@ registry at the runtime layer and calls `rex::app::SaveSettings()` once no widge
 Notes:
 - `OnShow` runs without a current ImGui context (GetIO crashed); the IO is set up on the first
   `Draw`.
-- Hiding an overlay with its hotkey removes it without `OnClose`, so "open" is tracked as "drawn in
-  the last 250 ms".
+- With ImGui keyboard navigation on, ImGui takes every key while the overlay shows, so the SDK's hotkey
+  never sees the second F1; the overlay closes itself on F1.
 - While an exclusive overlay shows, the SDK zeroes the pads for everyone (`GetState`), so the menu
   reads the controller through SDL3 gamepads itself and feeds ImGui's gamepad keys. Untested
   with a real controller (the test driver can only send keyboard and mouse).
@@ -640,15 +640,29 @@ from `sub_8230EB58(text reference)` (Default.xex), which returns the UTF-16BE st
 current language. The first word of the reference is a language-independent key:
 `A9204E7C` = "Leaderboards" (main and pause menu), `0780153F` = "You need to be signed into Xbox
 LIVE to access this functionality." (shown when Leaderboards is chosen). The hook returns its own
-strings from the guest system heap: "Recomp Settings" for the entry, and when the popup text is
-requested it opens the overlay (`IUISystem::PostTask` -> `ShowOverlay`) and the popup reads
-"Recomp Settings saved." Game data and loaded text stay untouched.
+"Recomp Settings" from the guest system heap for the entry. Game data and loaded text stay untouched.
+
+**In-game pages** (`src/fromdust_menu_page.cpp`, settings table shared with the overlay in
+`src/fromdust_menu_items.h`). The entry opens the game's side panel (as Help & Options) with the
+categories, and a category opens the game's Settings page with our rows. The menus live in the dustai
+module, which is its own DLL target: its functions can be hooked with `REX_HOOK_RAW` from a source
+added to `fromdust_dustai_x360_f` with `target_sources`. Notes:
+- The menu object is a state machine (`sub_8A0609A0`, one input handler per state). The hooks replace
+  the LIVE popup builder (`sub_8A0572E0`, told apart by return address) and take over the input
+  handlers of the side panel (`sub_8A05B598`) and the Settings page (`sub_8A05B738`) while our page
+  is the one showing.
+- The Flash page has five rows; longer lists scroll. Rows 1-4 always have a check mark, also when
+  empty, and row 5 has none, so every row shows its value as text and every page has four rows or more.
+- Setting a row's text resets its highlight, and selecting it again only works once the movie has
+  advanced, so the selection is sent 80 ms later.
+- Changes are posted to the UI thread; the file is saved 700 ms after the last change and on closing.
 
 How it was found: memory scan for the UTF-16 text, page-guard watch on the record (only the
 script's wcslen/wcscpy read it), then a scan for pointers to the record and a watch on those,
 which caught `sub_8230EB58` reading the text table. The sign-in checks (`sub_8257F690`, around
 XamUserGetSigninState) run only at boot, so they were no use as a trigger.
 
-Checked: pause menu shows Recomp Settings, choosing it opens the menu, Esc closes it, A
-dismisses the popup and the menu is back; the main menu uses the same key. F1 + keyboard
-navigation changed the frame rate to 120 and the config file got `fps = 120`.
+Checked in the main menu and in the pause menu on Map 1 (keyboard through the pad mapping): opening,
+scrolling, changing values with A and left/right, going back level by level, the config file, resuming
+the game; the game's own Help & Options and Settings pages still work; F1 opens and closes the overlay.
+Not checked: a real controller, and the "(after restart)" note.
