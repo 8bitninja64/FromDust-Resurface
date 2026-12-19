@@ -56,6 +56,8 @@ WORD virtualKey(std::string name) {
     for (auto& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
     if (name.size() == 1 && std::isalnum(static_cast<unsigned char>(name[0])))
         return WORD(std::toupper(static_cast<unsigned char>(name[0])));
+    if (name.size() >= 2 && name.size() <= 3 && name[0] == 'f' && std::isdigit(static_cast<unsigned char>(name[1])))
+        return WORD(VK_F1 + std::atoi(name.c_str() + 1) - 1);
     if (name.rfind("0x", 0) == 0) return WORD(std::strtoul(name.c_str(), nullptr, 16));
     struct { const char* name; WORD key; } table[] = {
         {"space", VK_SPACE}, {"return", VK_RETURN}, {"enter", VK_RETURN}, {"tab", VK_TAB},

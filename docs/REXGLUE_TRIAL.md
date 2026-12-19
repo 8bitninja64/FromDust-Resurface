@@ -620,3 +620,35 @@ mouse stops the cursor settles like with a controller. Stick or WASD over 0.25 t
 **Checked** (`FROMDUST_MOUSE_LOG`): each motion step lands the cursor where the projected target
 was (screen error under 0.005 NDC plus the small push), left/right/forward/back on Map 1,
 camera follows, pointer free in menus.
+
+## Recomp Settings menu (2026-12-19)
+
+**F1 overlay** (`src/fromdust_menu.cpp`): an ImGui overlay added with `IUISystem::AddOverlays`
+from `OnInit` (hotkey setting `ui.bind.recomp`). It edits settings by name through the settings
+registry at the runtime layer and calls `rex::app::SaveSettings()` once no widget is active.
+Notes:
+- `OnShow` runs without a current ImGui context (GetIO crashed); the IO is set up on the first
+  `Draw`.
+- Hiding an overlay with its hotkey removes it without `OnClose`, so "open" is tracked as "drawn in
+  the last 250 ms".
+- While an exclusive overlay shows, the SDK zeroes the pads for everyone (`GetState`), so the menu
+  reads the controller through SDL3 gamepads itself and feeds ImGui's gamepad keys. Untested
+  with a real controller (the test driver can only send keyboard and mouse).
+
+**In-game entry** (`src/fromdust_menu_entry.cpp`). The menus are Flash; all their text comes
+from `sub_8230EB58(text reference)` (Default.xex), which returns the UTF-16BE string of the
+current language. The first word of the reference is a language-independent key:
+`A9204E7C` = "Leaderboards" (main and pause menu), `0780153F` = "You need to be signed into Xbox
+LIVE to access this functionality." (shown when Leaderboards is chosen). The hook returns its own
+strings from the guest system heap: "Recomp Settings" for the entry, and when the popup text is
+requested it opens the overlay (`IUISystem::PostTask` -> `ShowOverlay`) and the popup reads
+"Recomp Settings saved." Game data and loaded text stay untouched.
+
+How it was found: memory scan for the UTF-16 text, page-guard watch on the record (only the
+script's wcslen/wcscpy read it), then a scan for pointers to the record and a watch on those,
+which caught `sub_8230EB58` reading the text table. The sign-in checks (`sub_8257F690`, around
+XamUserGetSigninState) run only at boot, so they were no use as a trigger.
+
+Checked: pause menu shows Recomp Settings, choosing it opens the menu, Esc closes it, A
+dismisses the popup and the menu is back; the main menu uses the same key. F1 + keyboard
+navigation changed the frame rate to 120 and the config file got `fps = 120`.

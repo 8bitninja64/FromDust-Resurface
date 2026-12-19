@@ -16,21 +16,22 @@ endif ()
 rexglue_project(fromdust OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp src/fromdust_mouse.cpp)
+set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp src/fromdust_mouse.cpp src/fromdust_menu_entry.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(fromdust_common OBJECT ${FROMDUST_HOST_SOURCES})
 rexglue_setup_host_library(fromdust_common)
 
 if (WIN32)
-  add_executable(fromdust WIN32 src/main.cpp)
+  add_executable(fromdust WIN32 src/main.cpp src/fromdust_menu.cpp)
 else ()
-  add_executable(fromdust src/main.cpp)
+  add_executable(fromdust src/main.cpp src/fromdust_menu.cpp)
 endif ()
 
 rexglue_setup_target(fromdust)
 target_link_libraries(fromdust PRIVATE fromdust_common)
-# SDL3 (the SDK's shared copy) for the fast forward key in src/main.cpp.
+# SDL3 (the SDK's shared copy) for the fast forward key in src/main.cpp and the controller in
+# the Recomp Settings menu (src/fromdust_menu.cpp).
 if (TARGET SDL3::SDL3)
   target_link_libraries(fromdust PRIVATE SDL3::SDL3)
 else ()

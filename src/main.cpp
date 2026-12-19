@@ -28,6 +28,7 @@
 #include <windows.h>
 #endif
 
+#include "fromdust_menu.h"
 #include "fromdust_settings.h"
 #include "generated/default/fromdust_init.h"
 
@@ -242,6 +243,14 @@ class FromdustApp : public rex::app::TitleApp {
     fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
       (void)registry->SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
     });
+    return {};
+  }
+
+  rex::Result<void> OnInit() override {
+    REX_TRY_VOID(TitleApp::OnInit());
+    // The Recomp Settings menu, F1 (ui.bind.recomp); a window is needed for it.
+    if (auto added = AddRecompMenu(GetUI()); !added)
+      std::fprintf(stderr, "Recomp Settings menu unavailable: %s\n", added.error().message.c_str());
     return {};
   }
 

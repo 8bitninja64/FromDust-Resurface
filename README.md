@@ -23,6 +23,16 @@ No game files or generated code are in this repository. You need your own copy o
 - Cheat `--fromdust.unlock_all_levels=true` unlocks all 13 maps and 30 challenges; every map
   was loaded and played at 60 fps with it.
 
+## Recomp Settings menu
+
+Press **F1** in game, or choose **Recomp Settings** in the main menu or the pause menu (it takes the
+place of Leaderboards, which needs Xbox LIVE). The menu changes the options below while the game runs
+and saves them to the config file at once: frame rate, aspect ratio, antialiasing, texture
+filtering, internal resolution (after a restart), V-sync, fullscreen, volume, the mouse cursor and
+its speed, keyboard and mouse, vibration, intro and cinematic skipping, fast forward speed and the
+unlock-all cheat. Keyboard, mouse and controller move through it; Esc, B or F1 closes it (the
+hotkey is `ui.bind.recomp`). The game gets no input while it is open.
+
 ## Options
 
 Put these on the command line (`--fromdust.fps=120`) or in the config file under `[fromdust]`.
@@ -37,6 +47,8 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `fromdust.fast_forward_speed` | `4` | Fast forward speed, 1 to 16. |
 | `fromdust.aspect_ratio` | `auto` | `auto` follows the window: 16:9 without the original 4% stretch, wider screens (21:9, 32:9) see more at the sides, 16:10 (Steam Deck) more height; HUD and menus stay 16:9 in the middle. Or a fixed `W:H`, or `original` for the game's own view. `gpu.resolution_scale_x` above `_y` sharpens the sides (3 x 2 ran at about 41 fps on the RTX 3070 laptop). |
 | `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
+| `fromdust.mouse_cursor` | `true` | The mouse moves the Breath in the god view. |
+| `fromdust.mouse_sensitivity` | `1` | Mouse speed for the Breath, 0.1 to 5. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
 | `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |
