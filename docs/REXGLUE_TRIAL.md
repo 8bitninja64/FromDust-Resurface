@@ -348,23 +348,43 @@ new title frames). Evidence in `runs/framerate` (git-ignored). RTX 3070 laptop, 
 | `vblank_rate=120`, 3x | 30 average (27-31): GPU-bound, vsync drops to the next step |
 | `vsync=false` (unlocked) | 30-195 fps, mostly 40-80 in the god view; uneven |
 
-**Game speed does not change with the frame rate.** Same scripts at exactly 30 and exactly 60
-fps (`scripts/speed.txt`, `scripts/simspeed.txt`, `scripts/videospeed.txt`):
-- Controls: holding the stick for 2 s moves the cursor and camera to the same place (also with
-  vsync off at 45-80 fps).
-- Simulation: absorbing earth for 2 s gives the same ball and the same hole; releasing it for
-  1.5 s gives the same fall, spread and final pile at every checkpoint (0.5 s to 9 s).
-- Videos and menus: the boot logos and opening video take the same time; the title camera is in
-  the same place at the same time.
+**Water, lava and sand ran too fast above 30 fps until 2026-12-20.** The 2026-12-18 test (absorb
+and release earth on Map 1) missed it. The engine's clock is real time, but these parts count frames.
+Each now runs 30 times per second of game time:
 
-Not verified yet: lava and water levels later in the game (the original PC release's community
-FPS unlocker reported lava acting oddly when unlocked), long play sessions, audio sync at 60,
-120 fps (the god view reaches about 83 here; 1x and 2x run at the same rate, so the limit is not the GPU). Play at 60 and report anything that looks fast or slow.
+| Part | Above 30 fps before | Fix |
+| --- | --- | --- |
+| Terrain simulator: one fixed step per frame | 117 steps/s at 120 fps | `sub_823114A8`, `src/fromdust_hooks.cpp` |
+| Flow streaks and smoothed flow map on water and lava | up to 4x at 120 fps | passes of `sub_8214F888`, same file |
+| Springs and sea-edge drains: fixed amount per frame, fade-in in frames; also the scripted source | 4x the matter at 120 fps | `sub_8A0D4DA8`, `sub_8A0A7D20`, `src/fromdust_sources.cpp` |
+| Nature sounds: levels move a fixed part per frame | up to 4x faster fades | `sub_8A1BEC88`, `src/fromdust_ambience.cpp` |
 
-Dead end, for the record: `sub_821EC820` looks like the game clock (real-time step clamped to
-0.1667 s, game time at 0x829B0730) and runs once per frame, but its enable flag (0x82998038) is
-0 in this build and it returns at once; the step it would store stays 0. The real timing source
-was not needed once the measurements above showed real-time behaviour.
+With the simulator at 30 steps per second the god view shook above 30 fps when the water under the
+cursor rose or fell; `src/fromdust_camera.cpp` moves those heights smoothly between steps.
+
+Checked against 30 fps in the same build:
+- Simulator: 30 steps/s at 30, 60 and 120 fps, also behind the pause menu; 120.0 fps held on Map 1.
+- Map 5, whole runs at one rate: water change per step -4.3 to -0.5 at 30 and at 120 fps (without the
+  source fix it grew by up to 70 at 120 fps). Height path under the cursor 0.037/s and 0.040/s.
+- Sea: water movement within about 8% on Maps 1 and 3 (30, 60, 120 fps).
+- Edits on Maps 3, 9, 10 and 11: no place gets a larger dose per second at high fps, apart from lava
+  vents that erupt on their own schedule (same dose, at most 30 per second).
+- Picture motion (`tools/motion.cpp`), high fps against 30, before the source fix: Maps 1, 3, 5, 9, 10
+  and 11 between 0.95 and 1.07 (Map 10 was 2.00 without any fix).
+- Absorb and release: same ball, fall and mound at 30, 60 and 120 fps.
+- Earthquake shake runs on real time; its short cycle is rounded to whole frames (0.100 s at 30 fps,
+  about 0.083 s at 60 and 120). Left as it is.
+
+Not verified: fast-forwarded cinematics with the limits, the camera's smoothed ground clamp (never
+active in the tests), the sound fades by ear, long play sessions.
+
+Test tools: `tools/grid.cpp` (simulator cells per rate), `tools/motion.cpp` (picture motion per rate),
+`tools/ratescan.cpp` (memory that changes per frame), `tools/watch.cpp` (who writes an address).
+Variables: `FROMDUST_FPS_FILE` (target re-read while running), `FROMDUST_SIM_LOG`, `FROMDUST_VIEW_LOG`;
+to switch a fix off: `FROMDUST_SIM_PER_FRAME=1`, `FROMDUST_SOURCES_PER_FRAME=1`, `FROMDUST_CAMERA_RAW=1`.
+
+Engine clock (default module): frame time 0x82640744, game time 0x82640730, last real time 0x82640734,
+fixed step override 0x8264074C. An earlier version of this page gave wrong addresses.
 
 Note for the legacy build: its 60 fps unlock and "game speed does not change" comment were
 copied from the Lollipop Chainsaw runtime on 2026-12-02 and never checked on From Dust; its

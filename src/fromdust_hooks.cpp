@@ -5,6 +5,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "generated/default/fromdust_funcs.h"
 #include "fromdust_settings.h"
+#include "console_rate.h"
 
 #include <rex/ppc/hook.h>
 
@@ -287,4 +288,117 @@ REX_HOOK_RAW(sub_826083E8) {
 
 bool FromdustVideoOpen() {
     return g_open_videos.load() > 0;
+}
+
+// Fix: water, lava and sand ran too fast above 30 fps.
+//
+// 1. The terrain simulator (the GalileoSimulatorWater modules) has no step time: every step moves
+//    matter by fixed amounts, and the game starts one step per frame (measured: 30 steps/s at 30 fps,
+//    117 at 120 fps). sub_823114A8(kernel interface, start) starts the step for this frame. With
+//    start = 0, which the game itself uses while paused, the frame runs without a step and keeps the
+//    simulator's last result.
+// 2. The terrain renderer (sub_8214F888, once per frame) has passes that draw over their own last
+//    result by a fixed amount per frame: the streaks that drift along the flow on water and lava
+//    (sub_8214D6E0), the smoothed flow map (sub_8214E950) and a third blended map (sub_8214DD28).
+//    Two helpers belong to them: sub_8214E168 swaps the two streak textures (object + 496), and
+//    sub_8214CC30 raises the one-frame signals that restart the streak noise.
+//
+// Both now run 30 times per second of game time, and the passes run on the frames that have a step.
+// Everything else in the renderer follows the game clock and still runs every frame.
+//
+// FROMDUST_SIM_LOG=<file> logs the counts per second. FROMDUST_SIM_PER_FRAME=1 or 2 (tests only)
+// turns both limits off, or only the second.
+REX_EXTERN(__imp__sub_823114A8);
+REX_EXTERN(__imp__sub_8214F888);
+REX_EXTERN(__imp__sub_8214D6E0);
+REX_EXTERN(__imp__sub_8214E950);
+REX_EXTERN(__imp__sub_8214DD28);
+REX_EXTERN(__imp__sub_8214E168);
+REX_EXTERN(__imp__sub_8214CC30);
+
+namespace {
+
+using FrameClock = std::chrono::steady_clock;
+
+int SimulatorTestMode() {
+    static const int mode = [] {
+        const char* value = std::getenv("FROMDUST_SIM_PER_FRAME");
+        return value ? std::atoi(value) : 0;
+    }();
+    return mode;
+}
+
+std::atomic<bool> g_step_requested{false}, g_step_started{false};
+std::atomic<uint32_t> g_requests{0}, g_steps{0}, g_surface_frames{0}, g_surface_passes{0};
+bool g_surface_due = true;  // only used inside sub_8214F888
+
+}  // namespace
+
+REX_HOOK_RAW(sub_823114A8) {
+    static ConsoleRate rate;
+    if (ctx.r4.u32) {
+        // The game's own frame time, so the simulator keeps up with a fast-forwarded cinematic.
+        const bool due = rate.Due(LoadFloat(base, 0x82640744)) || SimulatorTestMode() == 1;
+        ++g_requests;
+        if (due) {
+            ++g_steps;
+            g_step_started = true;
+        } else {
+            ctx.r4.u64 = 0;
+        }
+        g_step_requested = true;
+    }
+    __imp__sub_823114A8(ctx, base);
+}
+
+REX_HOOK_RAW(sub_8214F888) {
+    // Without a request the game is paused; the passes then keep their own time.
+    static ConsoleRate paused_rate;
+    static FrameClock::time_point last;
+    const FrameClock::time_point now = FrameClock::now();
+    const bool paused_due = paused_rate.Due(std::chrono::duration<double>(now - last).count());
+    last = now;
+    const bool started = g_step_started.exchange(false);
+    g_surface_due = (g_step_requested.exchange(false) ? started : paused_due) || SimulatorTestMode() != 0;
+    ++g_surface_frames;
+    if (g_surface_due) ++g_surface_passes;
+
+    static FILE* log = [] {
+        const char* path = std::getenv("FROMDUST_SIM_LOG");
+        return path && *path ? std::fopen(path, "w") : nullptr;
+    }();
+    static FrameClock::time_point log_start = FrameClock::now();
+    if (log && FrameClock::now() - log_start >= std::chrono::seconds(1)) {
+        log_start = FrameClock::now();
+        const uint32_t requests = g_requests.exchange(0), steps = g_steps.exchange(0);
+        const uint32_t frames = g_surface_frames.exchange(0), passes = g_surface_passes.exchange(0);
+        std::fprintf(log, "%u requests, %u steps; %u frames, %u surface passes\n", requests, steps, frames, passes);
+        std::fflush(log);
+    }
+    __imp__sub_8214F888(ctx, base);
+    g_surface_due = true;
+}
+
+REX_HOOK_RAW(sub_8214E168) {
+    // It swaps the streak textures. Without a pass to fill the new one, keep the current one.
+    uint8_t& current = base[ctx.r3.u32 + 496];
+    const uint8_t previous = current;
+    __imp__sub_8214E168(ctx, base);
+    if (!g_surface_due) current = previous;
+}
+
+REX_HOOK_RAW(sub_8214D6E0) {
+    if (g_surface_due) __imp__sub_8214D6E0(ctx, base);
+}
+
+REX_HOOK_RAW(sub_8214E950) {
+    if (g_surface_due) __imp__sub_8214E950(ctx, base);
+}
+
+REX_HOOK_RAW(sub_8214DD28) {
+    if (g_surface_due) __imp__sub_8214DD28(ctx, base);
+}
+
+REX_HOOK_RAW(sub_8214CC30) {
+    if (g_surface_due) __imp__sub_8214CC30(ctx, base);
 }

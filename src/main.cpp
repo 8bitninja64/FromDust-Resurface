@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <numeric>
 #include <utility>
 #include <stop_token>
@@ -49,6 +50,23 @@ void LogFrameRate(std::stop_token stop, std::string path) {
                    stats.frame_time_ms, static_cast<unsigned long long>(stats.frame_count));
       std::fclose(file);
     }
+  }
+}
+
+// FROMDUST_FPS_FILE=<file>: the number in <file> is the frame rate target, read again when it changes, so
+// one running game can be compared at two rates (tools/ratescan.cpp). For test runs; off by default.
+void FollowFpsFile(std::stop_token stop, std::string path, rex::SettingsRegistry& registry) {
+  int applied = 0;
+  while (!stop.stop_requested()) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    int fps = 0;
+    if (FILE* file = std::fopen(path.c_str(), "r")) {
+      if (std::fscanf(file, "%d", &fps) != 1) fps = 0;
+      std::fclose(file);
+    }
+    if (fps < 10 || fps == applied) continue;
+    (void)registry.SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
+    applied = fps;
   }
 }
 
@@ -233,11 +251,11 @@ class FromdustApp : public rex::app::TitleApp {
       REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, name, value));
     }
     // fromdust.fps (60 by default). The title presents every second vblank (30 fps on a 60 Hz
-    // console), so the guest vblank rate is twice the target. Game speed, the terrain/water
-    // simulation, controls and videos all follow real time, checked against 30 fps
-    // (docs/REXGLUE_TRIAL.md, "Frame rate"). Written at the title layer, so an explicit
-    // gpu.vblank_rate in the config file or on the command line still wins. Applies at once when
-    // the setting changes, also from the settings overlay.
+    // console), so the guest vblank rate is twice the target. Controls, animation
+    // and videos follow real time by themselves; src/fromdust_hooks.cpp holds the terrain and water
+    // simulation to 30 steps per second (docs/REXGLUE_TRIAL.md, "Frame rate"). Written at the title
+    // layer, so an explicit gpu.vblank_rate in the config file or on the command line still wins.
+    // Applies at once when the setting changes, also from the settings overlay.
     rex::SettingsRegistry* registry = &settings;
     g_registry = registry;
     fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
@@ -258,10 +276,13 @@ class FromdustApp : public rex::app::TitleApp {
     if (!clock_control_.joinable()) clock_control_ = std::jthread(ControlClock);
     if (const char* path = std::getenv("FROMDUST_FPS_LOG"); path && *path && !fps_log_.joinable())
       fps_log_ = std::jthread(LogFrameRate, std::string(path));
+    if (const char* path = std::getenv("FROMDUST_FPS_FILE"); path && *path && g_registry && !fps_file_.joinable())
+      fps_file_ = std::jthread(FollowFpsFile, std::string(path), std::ref(*g_registry));
     return TitleApp::OnTitleLaunch(title);
   }
 
   void OnStop() override {
+    fps_file_ = {};
     fps_log_ = {};  // requests stop and joins
     clock_control_ = {};
     TitleApp::OnStop();
@@ -270,6 +291,7 @@ class FromdustApp : public rex::app::TitleApp {
  private:
   rex::ScopeGuard fps_binding_;
   std::jthread fps_log_;
+  std::jthread fps_file_;
   std::jthread clock_control_;
 };
 

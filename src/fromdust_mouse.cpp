@@ -111,6 +111,24 @@ void FromdustMouseCaptureView(uint8_t* base, uint32_t view_object) {
         view[i] = LoadFloat(base, view_object + 272 + i * 4);
         proj[i] = LoadFloat(base, view_object + 144 + i * 4);
     }
+    // FROMDUST_VIEW_LOG=<file>: every frame the time, the camera position and direction and the cursor.
+    static FILE* log = [] {
+        const char* path = std::getenv("FROMDUST_VIEW_LOG");
+        return path && *path ? std::fopen(path, "w") : nullptr;
+    }();
+    if (log) {
+        static const Clock::time_point start = Clock::now();
+        double eye[3];
+        for (int i = 0; i < 3; ++i)
+            eye[i] = -(view[12] * view[i * 4] + view[13] * view[i * 4 + 1] + view[14] * view[i * 4 + 2]);
+        const uint32_t cursor = Load32(base, kCursorObject);
+        float at[3]{};
+        if (cursor)
+            for (int i = 0; i < 3; ++i) at[i] = LoadFloat(base, cursor + kCursorPos + i * 4);
+        std::fprintf(log, "%.4f  %.4f %.4f %.4f  %.5f %.5f %.5f  %.4f %.4f %.4f\n",
+                     std::chrono::duration<double>(Clock::now() - start).count(), eye[0], eye[1], eye[2], view[2],
+                     view[6], view[10], at[0], at[1], at[2]);
+    }
     std::lock_guard lock(g_view_mutex);
     for (int r = 0; r < 4; ++r)
         for (int c = 0; c < 4; ++c) {
