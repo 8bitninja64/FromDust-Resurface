@@ -7,7 +7,8 @@
 // machine (update sub_8A0609A0 calls one input handler per state, every frame, with
 // r3 = object, r4 = the selection moved, r5 = A pressed, r6 = B pressed):
 //   +0 vtable (+16 builds the main list), +12 previous and +20 last and +24 selected row,
-//   +40 previous and +44 current state, +52 Flash movie, +100 flags (0x100 = selection changed).
+//   +40 previous and +44 current state, +48 state after a popup, +52 Flash movie, +100 flags
+//   (0x100 = selection changed).
 // States: 0 main list, 3 side panel (Help & Options), 9 Settings page. The Settings page has kRows
 // rows; longer lists scroll. Its Flash events: initSettingsEvent(row, text, ticked),
 // selectSettingsEvent(new, old), displaySettingsEvent(show, title). Setting a row's text also takes
@@ -75,6 +76,7 @@ struct Page {
   Clock::time_point changed{};
 } g;
 uint32_t g_open = 0;  // the menu object whose Leaderboards entry was chosen
+uint32_t g_after = 0;  // its state after a popup (+48) from before that
 
 uint32_t Load(uint8_t* base, uint32_t a) {
   return uint32_t(base[a]) << 24 | uint32_t(base[a + 1]) << 16 | uint32_t(base[a + 2]) << 8 | base[a + 3];
@@ -325,6 +327,7 @@ void FinishOpening(PPCContext& ctx, uint8_t* base) {
   const uint32_t object = g_open;
   g_open = 0;
   Store(base, object + 44, kStateMain);
+  Store(base, object + 48, g_after);  // was set to Leaderboards: the next pause would open there
   g = Page{};
   g.object = object;
   g.entry = Load(base, object + 24);
@@ -336,8 +339,9 @@ void FinishOpening(PPCContext& ctx, uint8_t* base) {
 // The popup builder: for our entry the panel opens instead.
 REX_HOOK_RAW(sub_8A0572E0) {
   const uint32_t lr = uint32_t(ctx.lr);
-  if (lr == kMainMenuLeaderboards || lr == kPauseMenuLeaderboards) g_open = ctx.r3.u32;
-  else __imp__sub_8A0572E0(ctx, base);
+  if (lr != kMainMenuLeaderboards && lr != kPauseMenuLeaderboards) return __imp__sub_8A0572E0(ctx, base);
+  g_open = ctx.r3.u32;
+  g_after = Load(base, g_open + 48);
 }
 
 // Main menu and pause menu input.

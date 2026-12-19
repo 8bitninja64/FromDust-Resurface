@@ -27,8 +27,6 @@ class FromdustSettings final : public rex::SettingOwner {
               "Controller button to hold for fast forward: LS or RS (stick press), Back; empty = off");
   REX_SETTING(f64, fast_forward_speed, 4.0, "Fast forward speed factor", rex::Range{1.0, 16.0});
 
-  // Cheat: every story map and every challenge is unlocked when the save loads. The game keeps
-  // the unlocks in its save, so they stay after the next autosave even with the cheat off.
   // Screen shape: the 3D view fits this aspect ratio (wider: more at the sides; narrower such as
   // 16:10: more height), the HUD and menus stay 16:9 in the middle (src/fromdust_hooks.cpp,
   // src/main.cpp).
@@ -41,8 +39,16 @@ class FromdustSettings final : public rex::SettingOwner {
   REX_SETTING(f64, mouse_sensitivity, 1.0, "Mouse speed for the Breath (1 = moves with the hand)",
               rex::Range{0.1, 5.0});
 
+  // Cheat: every story map and every challenge is unlocked when the save loads. The game keeps
+  // the unlocks in its save, so they stay after the next autosave even with the cheat off.
   REX_SETTING(bool, unlock_all_levels, false,
               "Cheat: unlock all 13 story maps and all 30 challenges (kept in the save)");
+
+  // Cheats in src/fromdust_cheats.cpp.
+  REX_SETTING(bool, all_powers, false,
+              "Cheat: the last level's four creation powers on every level, without villages or limits");
+  REX_SETTING(bool, no_power_cooldown, false, "Cheat: powers from villages are always charged and never run out");
+  REX_SETTING(bool, instant_pickup, false, "Cheat: the Breath picks up matter at once");
 };
 
 FromdustSettings& GetFromdustSettings();

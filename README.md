@@ -33,7 +33,22 @@ it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open
 Both change the options while the game runs and save them to the config file: frame rate, aspect ratio,
 internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, volume, the
 mouse cursor and its speed, keyboard and mouse, vibration, intro and cinematic skipping, fast forward
-speed and the unlock-all cheat.
+speed, its controller button and the cheats.
+
+## Cheats
+
+Recomp Settings > **Cheats** (in the menus or F1). They work at once, on every level, and can be switched
+on and off while playing:
+
+- **Last level powers**: the creation powers of the last level, without villages, limits or cooldown.
+  D pad (keys 1 to 4) picks one: up lava, right water, down plants, left earth. Then X (Shift) and
+  B (Backspace) create with it; a short and a long press do different things. They take the place of
+  your villages' powers, which come back when you switch the cheat off. Nothing of it goes into the save,
+  but what you create on the map does.
+- **No power cooldown**: the same for the powers your villages give.
+- **Instant pickup**: earth, water, lava and trees are picked up at once. The Breath fills up in one go, and
+  takes from further around when there is not enough under it.
+- **Unlock all levels**: needs a restart; the game keeps the unlocks in its save.
 
 ## Options
 
@@ -49,6 +64,9 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `fromdust.fast_forward_speed` | `4` | Fast forward speed, 1 to 16. |
 | `fromdust.aspect_ratio` | `auto` | `auto` follows the window: 16:9 without the original 4% stretch, wider screens (21:9, 32:9) see more at the sides, 16:10 (Steam Deck) more height; HUD and menus stay 16:9 in the middle. Or a fixed `W:H`, or `original` for the game's own view. `gpu.resolution_scale_x` above `_y` sharpens the sides (3 x 2 ran at about 41 fps on the RTX 3070 laptop). |
 | `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
+| `fromdust.all_powers` | `false` | Cheat: the last level's four powers on every level, see Cheats. |
+| `fromdust.no_power_cooldown` | `false` | Cheat: the powers your villages give are always charged and stay on until you turn them off. |
+| `fromdust.instant_pickup` | `false` | Cheat: the Breath fills up in one go. |
 | `fromdust.mouse_cursor` | `true` | The mouse moves the Breath in the god view. |
 | `fromdust.mouse_sensitivity` | `1` | Mouse speed for the Breath, 0.1 to 5. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |

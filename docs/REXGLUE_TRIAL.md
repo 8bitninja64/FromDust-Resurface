@@ -686,3 +686,32 @@ Checked in the main menu and in the pause menu on Map 1 (keyboard through the pa
 scrolling, changing values with A and left/right, going back level by level, the config file, resuming
 the game; the game's own Help & Options and Settings pages still work; F1 opens and closes the overlay.
 Not checked: a real controller, and the "(after restart)" note.
+
+## Cheats page: last level powers, no cooldown, instant pickup (2026-12-20)
+
+`src/fromdust_cheats.cpp` (dustai module), settings `fromdust.all_powers`, `no_power_cooldown` and
+`instant_pickup`, category "Cheats" in `src/fromdust_menu_items.h`. "Unlock all levels" moved there; the
+Game page got the fast forward button instead, as every page needs four rows.
+
+**Powers.** The power manager (`[8A28269C]+80`, update `sub_8A210E78`) has four D pad slots. Powers 14 to
+17 are the last map's creation powers (earth, lava, water, plants; names in text table 6).
+- The cheat writes them into the slots with no village and sets bit 2 of +1580, the game's own
+  "NoCooldownMode". `sub_8A20D330`, with which villages fill the slots, is held back meanwhile.
+- They only act on the last map (`sub_8A2305C8`), so that question is answered yes for the manager and the
+  cursor only; asked by anything else (totems, ambience, boundaries) it keeps the real answer.
+- The limits on what can be made (+1384, counts at +1460) are lifted around `sub_8A20DF48`.
+- The save writer `sub_8A20BC90` sees empty slots and no bit 2.
+- The icons read the village of each slot. Without one `sub_8A159D80` read address 0x200 and crashed, so
+  the cheat draws the icons itself and the village badges are skipped.
+
+**Instant pickup.** `sub_8A191FC0` takes matter cell by cell within a circle. Raising the rate alone took
+about 130 of 1100 units, as that is all the loose sand in the circle. The hook repeats the step with
+an even layer each time, in a circle growing up to 4 times. What the Breath holds (+1544) is cleared at the end
+of the first step and normally set by the second, which never comes here; the hook sets it, otherwise
+the ball is invisible and has no kind. Trees: the time in the template (+420, +316) is taken as 0 (not tried in the game, nor was lava).
+
+**Also fixed:** after a visit to Recomp Settings the next pause opened the empty Leaderboards page once. The
+menu's "state after a popup" (+48) had been left on Leaderboards.
+
+Saves: the profile is `user/58410A91/profile`, but each map's progress is in
+`user/B13EBABEBABEBABE/58410A91/00000001/DUST/MAP_xx.SAV`. Test with `--app.user_root=<other folder>`.

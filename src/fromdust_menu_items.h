@@ -43,6 +43,7 @@ inline constexpr Choice kAspect[] = {{"Auto", "auto"}, {"16:9", "16:9"}, {"16:10
 inline constexpr Choice kAntialiasing[] = {{"Off", "none"}, {"FXAA", "fxaa"}, {"FXAA extreme", "fxaa_extreme"}};
 inline constexpr Choice kFiltering[] = {{"Game default", "-1"}, {"Off", "0"}, {"2x", "2"},
                                         {"4x", "3"},            {"8x", "4"},  {"16x", "5"}};
+inline constexpr Choice kPadButton[] = {{"Off", ""}, {"Left stick", "LS"}, {"Right stick", "RS"}, {"Back", "Back"}};
 inline constexpr Choice kScale[] = {{"720p", "1"}, {"1440p", "2"}, {"2160p", "3"}, {"2880p", "4"}};
 
 using enum Item::Kind;
@@ -90,11 +91,17 @@ inline constexpr Item kGame[] = {
      .high = 16,
      .step = 1,
      .format = "%.0fx"},
+    {.label = "Fast forward button", .kind = kList, .setting = "fromdust.fast_forward_button", .choices = kPadButton},
+};
+inline constexpr Item kCheats[] = {
+    {.label = "Last level powers", .kind = kToggle, .setting = "fromdust.all_powers"},
+    {.label = "No power cooldown", .kind = kToggle, .setting = "fromdust.no_power_cooldown"},
+    {.label = "Instant pickup", .kind = kToggle, .setting = "fromdust.instant_pickup"},
     {.label = "Unlock all levels", .kind = kToggle, .setting = "fromdust.unlock_all_levels"},
 };
 // The game's page has a check mark on its first four rows, used or not: keep four items or more.
 inline constexpr Category kCategories[] = {
-    {"Display", kDisplay}, {"Audio and controls", kAudioControls}, {"Game", kGame}};
+    {"Display", kDisplay}, {"Audio and controls", kAudioControls}, {"Game", kGame}, {"Cheats", kCheats}};
 
 inline rex::SettingBase* Find(const char* name) {
   if (!name) return nullptr;
@@ -146,7 +153,7 @@ inline bool IsActive(const Item& item) {
   if (item.kind == kToggle) return IsOn(item);
   if (item.kind == kNumber) return Number(item) > 0;
   const std::string text = Text(item);
-  return text != "none" && text != "0";
+  return !text.empty() && text != "none" && text != "0";
 }
 
 // Writes a value (not saved yet). False when nothing changed or the command line holds the setting.
