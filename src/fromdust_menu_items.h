@@ -3,8 +3,15 @@
 // writes the SDK's settings registry, so there is no second copy of a value.
 #pragma once
 
+#include "fromdust_keys.h"
+#include "fromdust_saves.h"
+
+#include <rex/app/app.h>
+#include <rex/apu/audio_system.h>
 #include <rex/settings_registry.h>
 
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,15 +27,27 @@ struct Choice {
 };
 
 struct Item {
-  enum class Kind { kToggle, kList, kNumber };
+  enum class Kind {
+    kToggle,
+    kList,
+    kNumber,
+    kKey,      // `setting` is a keybind; A waits for a new key
+    kPad,      // `pad` is a controller button; A waits for a new one
+    kChoice,   // stepped by `step_to`, shown by `text`
+    kCommand,  // A twice runs `run`
+  };
   const char* label;
   Kind kind;
-  const char* setting;
+  const char* setting = nullptr;
   const char* second = nullptr;       // set together with `setting` (resolution scale x and y)
   std::span<const Choice> choices{};  // kList
   double low = 0, high = 0, step = 0;  // kNumber
   double scale = 1;                    // shown = value * scale
   const char* format = "%.0f";
+  const char* pad = nullptr;
+  std::string (*text)() = nullptr;  // shown instead of the value
+  void (*step_to)(int direction, bool wrap) = nullptr;
+  void (*run)() = nullptr;
 };
 
 struct Category {
@@ -46,6 +65,108 @@ inline constexpr Choice kFiltering[] = {{"Game default", "-1"}, {"Off", "0"}, {"
 inline constexpr Choice kPadButton[] = {{"Off", ""}, {"Left stick", "LS"}, {"Right stick", "RS"}, {"Back", "Back"}};
 inline constexpr Choice kScale[] = {{"720p", "1"}, {"1440p", "2"}, {"2160p", "3"}, {"2880p", "4"}};
 
+inline constexpr Choice kSpeakers[] = {{"Auto", "auto"}, {"Stereo", "stereo"}};
+inline constexpr Choice kSlot[] = {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}};
+
+inline rex::SettingBase* Find(const char* name) {
+  if (!name) return nullptr;
+  auto found = rex::GetSettingsRegistry().Find(name);
+  return found ? *found : nullptr;
+}
+inline std::string SettingText(const char* name) {
+  rex::SettingBase* setting = Find(name);
+  return setting ? setting->GetText() : std::string();
+}
+inline bool SetSetting(const char* name, std::string_view text) {
+  rex::SettingBase* setting = Find(name);
+  return setting && setting->GetText() != text && setting->SetText(rex::SettingLayer::kRuntime, text);
+}
+
+// What the speakers are set to and what is there.
+inline std::string SpeakersText() {
+  rex::apu::IAudioSystem* audio = REX_AUDIO();
+  const bool surround = audio && audio->GetOutputChannels() == 6;
+  return std::string(SettingText("fromdust.speakers") == "stereo" ? "Stereo" : "Auto") +
+         (surround ? " (5.1 in use)" : " (stereo in use)");
+}
+
+// --- Saves. The folders are read once a second at most.
+struct SaveView {
+  int active = 1;
+  std::string slots[fromdust_saves::kSlots];
+  std::vector<std::string> backups;       // of the active slot
+  std::vector<std::string> backup_texts;  // read when shown
+  int chosen = 0;
+  std::chrono::steady_clock::time_point read{};
+};
+inline SaveView& Saves() {
+  namespace saves = fromdust_saves;
+  static SaveView view;
+  const auto now = std::chrono::steady_clock::now();
+  if (view.read.time_since_epoch().count() && now - view.read < std::chrono::seconds(1)) return view;
+  view.read = now;
+  view.active = saves::ActiveSlot();
+  for (int i = 0; i < saves::kSlots; ++i)
+    view.slots[i] = saves::Describe(saves::Maps(i + 1 == view.active ? saves::Root() : saves::SlotFolder(i + 1)));
+  std::vector<std::string> backups = saves::Backups(view.active);
+  if (backups != view.backups) {
+    // Stay on the chosen one when a new backup comes in.
+    const std::string chosen = view.chosen < int(view.backups.size()) ? view.backups[size_t(view.chosen)] : "";
+    view.backups = std::move(backups);
+    view.backup_texts.assign(view.backups.size(), "");
+    const auto at = std::find(view.backups.begin(), view.backups.end(), chosen);
+    view.chosen = at == view.backups.end() ? 0 : int(at - view.backups.begin());
+  }
+  return view;
+}
+inline int WantedSlot() { return std::clamp(std::atoi(SettingText("fromdust.save_slot").c_str()), 1, fromdust_saves::kSlots); }
+inline std::string SlotText() {
+  const int slot = WantedSlot();
+  const SaveView& view = Saves();
+  return std::to_string(slot) + " (" + view.slots[slot - 1] + (slot == view.active ? ", in use)" : ")");
+}
+inline std::string SwitchText() { return WantedSlot() == Saves().active ? "choose another slot first" : "restarts, save first"; }
+inline void RunSwitch() {
+  if (WantedSlot() == Saves().active) return;
+  (void)rex::app::SaveSettings();
+  rex::app::RequestRestart();
+}
+inline std::string BackupText() {
+  SaveView& view = Saves();
+  if (view.backups.empty()) return "none yet";
+  const size_t i = size_t(view.chosen);
+  if (view.backup_texts[i].empty()) {
+    const auto maps = fromdust_saves::Maps(fromdust_saves::BackupFolder(view.active) / view.backups[i]);
+    view.backup_texts[i] = fromdust_saves::When(view.backups[i]) + ", " + fromdust_saves::Describe(maps);
+  }
+  return view.backup_texts[i] + " (" + std::to_string(i + 1) + "/" + std::to_string(view.backups.size()) + ")";
+}
+inline void StepBackup(int direction, bool wrap) {
+  SaveView& view = Saves();
+  const int count = int(view.backups.size());
+  if (!count) return;
+  view.chosen = wrap ? (view.chosen + direction + count) % count : std::clamp(view.chosen + direction, 0, count - 1);
+}
+inline std::string RestoreText() { return Saves().backups.empty() ? "no backup" : "restarts, save first"; }
+inline void RunRestore() {
+  const SaveView& view = Saves();
+  if (view.backups.empty() || !fromdust_saves::AskForRestore(view.active, view.backups[size_t(view.chosen)])) return;
+  SetSetting("fromdust.save_slot", std::to_string(view.active));  // not also another slot
+  (void)rex::app::SaveSettings();
+  rex::app::RequestRestart();
+}
+
+// --- Keys and buttons
+inline void ResetKeys() {
+  for (const fromdust_keys::Control& control : fromdust_keys::kControls) SetSetting(control.keybind, control.keys);
+  (void)rex::app::SaveSettings();
+}
+inline void ResetPad() {
+  SetSetting("fromdust.pad_buttons", "");
+  (void)rex::app::SaveSettings();
+}
+inline std::string NoText() { return ""; }
+
 using enum Item::Kind;
 inline constexpr Item kDisplay[] = {
     {.label = "Frame rate", .kind = kList, .setting = "fromdust.fps", .choices = kFps},
@@ -60,7 +181,7 @@ inline constexpr Item kDisplay[] = {
     {.label = "V-sync", .kind = kToggle, .setting = "gpu.vsync"},
     {.label = "Fullscreen", .kind = kToggle, .setting = "ui.fullscreen"},
 };
-inline constexpr Item kAudioControls[] = {
+inline constexpr Item kAudio[] = {
     {.label = "Volume",
      .kind = kNumber,
      .setting = "apu.gain",
@@ -70,6 +191,33 @@ inline constexpr Item kAudioControls[] = {
      .scale = 100,
      .format = "%.0f%%"},
     {.label = "Mute in the background", .kind = kToggle, .setting = "apu.mute_unfocused"},
+    {.label = "Speakers", .kind = kList, .setting = "fromdust.speakers", .choices = kSpeakers, .text = SpeakersText},
+    {.label = "Center (voice)",
+     .kind = kNumber,
+     .setting = "apu.center",
+     .low = 0,
+     .high = 2,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "Rear speakers",
+     .kind = kNumber,
+     .setting = "apu.surround",
+     .low = 0,
+     .high = 2,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "Subwoofer",
+     .kind = kNumber,
+     .setting = "fromdust.subwoofer_bass",
+     .low = 0,
+     .high = 2,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+};
+inline constexpr Item kMouse[] = {
     {.label = "Mouse moves the Breath", .kind = kToggle, .setting = "fromdust.mouse_cursor"},
     {.label = "Mouse speed",
      .kind = kNumber,
@@ -99,19 +247,69 @@ inline constexpr Item kCheats[] = {
     {.label = "Instant pickup", .kind = kToggle, .setting = "fromdust.instant_pickup"},
     {.label = "Unlock all levels", .kind = kToggle, .setting = "fromdust.unlock_all_levels"},
 };
+inline constexpr Item kSaves[] = {
+    {.label = "Save slot", .kind = kList, .setting = "fromdust.save_slot", .choices = kSlot, .text = SlotText},
+    {.label = "Switch to this slot", .kind = kCommand, .text = SwitchText, .run = RunSwitch},
+    {.label = "Backup", .kind = kChoice, .text = BackupText, .step_to = StepBackup},
+    {.label = "Restore this backup", .kind = kCommand, .text = RestoreText, .run = RunRestore},
+    {.label = "Automatic backups", .kind = kToggle, .setting = "fromdust.auto_backup"},
+};
+inline constexpr size_t kControlCount = std::size(fromdust_keys::kControls);
+inline constexpr size_t kPadCount = [] {
+  size_t count = 0;
+  for (const auto& control : fromdust_keys::kControls) count += control.pad != nullptr;
+  return count;
+}();
+inline constexpr auto kKeys = [] {
+  std::array<Item, kControlCount + 1> items{};
+  size_t i = 0;
+  for (const auto& control : fromdust_keys::kControls)
+    items[i++] = {.label = control.action, .kind = kKey, .setting = control.keybind};
+  items[i] = {.label = "Reset all keys", .kind = kCommand, .text = NoText, .run = ResetKeys};
+  return items;
+}();
+inline constexpr auto kPads = [] {
+  std::array<Item, kPadCount + 1> items{};
+  size_t i = 0;
+  for (const auto& control : fromdust_keys::kControls)
+    if (control.pad) items[i++] = {.label = control.action, .kind = kPad, .pad = control.pad};
+  items[i] = {.label = "Reset all buttons", .kind = kCommand, .text = NoText, .run = ResetPad};
+  return items;
+}();
 // The game's page has a check mark on its first four rows, used or not: keep four items or more.
-inline constexpr Category kCategories[] = {
-    {"Display", kDisplay}, {"Audio and controls", kAudioControls}, {"Game", kGame}, {"Cheats", kCheats}};
+inline constexpr Category kCategories[] = {{"Display", kDisplay}, {"Audio", kAudio},   {"Controls", kMouse},
+                                           {"Keyboard", kKeys},   {"Controller", kPads}, {"Game", kGame},
+                                           {"Saves", kSaves},     {"Cheats", kCheats}};
 
-inline rex::SettingBase* Find(const char* name) {
-  if (!name) return nullptr;
-  auto found = rex::GetSettingsRegistry().Find(name);
-  return found ? *found : nullptr;
+inline std::string Text(const Item& item) { return SettingText(item.setting); }
+
+// --- Capture of a new key or button (src/fromdust_remap.cpp)
+inline std::string CaptureName(const Item& item) {
+  return item.kind == kPad ? std::string("pad:") + item.pad : std::string(item.setting);
+}
+inline bool Capturing() { return !SettingText("fromdust.capture").empty(); }
+inline bool Capturing(const Item& item) {
+  return (item.kind == kKey || item.kind == kPad) && SettingText("fromdust.capture") == CaptureName(item);
 }
 
-inline std::string Text(const Item& item) {
-  rex::SettingBase* setting = Find(item.setting);
-  return setting ? setting->GetText() : std::string();
+inline std::string KeyName(std::string_view key) {
+  static constexpr const char* kNames[][2] = {
+      {"LMB", "Left mouse"}, {"RMB", "Right mouse"}, {"MMB", "Middle mouse"}, {"Semicolon", ";"}, {"Quote", "'"},
+      {"Comma", "comma"},    {"Period", "."},        {"Slash", "/"},          {"Minus", "-"},     {"Return", "Enter"}};
+  for (const auto& name : kNames)
+    if (key == name[0]) return name[1];
+  return std::string(key);
+}
+inline std::string ControlText(const Item& item) {
+  std::string text;
+  if (item.kind == kPad) {
+    const std::string button = fromdust_keys::Physical(SettingText("fromdust.pad_buttons"), item.pad);
+    for (const auto& control : fromdust_keys::kControls)
+      if (control.pad && button == control.pad) text = control.button;
+    return text;
+  }
+  fromdust_keys::ForEach(Text(item), [&](std::string_view key) { text += (text.empty() ? "" : ", ") + KeyName(key); });
+  return text.empty() ? "none" : text;
 }
 
 inline double Number(const Item& item) { return std::atof(Text(item).c_str()); }
@@ -142,6 +340,9 @@ inline bool RestartPending(const Item& item) {
 
 // The value as shown next to the label.
 inline std::string Shown(const Item& item) {
+  if (Capturing(item)) return item.kind == kPad ? "press a button..." : "press a key...";
+  if (item.text) return item.text();
+  if (item.kind == kKey || item.kind == kPad) return ControlText(item);
   if (item.kind == kToggle) return IsOn(item) ? "On" : "Off";
   if (item.kind == kNumber) return NumberText(item, Number(item));
   const int current = Current(item);
@@ -150,6 +351,8 @@ inline std::string Shown(const Item& item) {
 
 // Ticked in the game's page: a toggle that is on, a value that is not "off".
 inline bool IsActive(const Item& item) {
+  if (item.kind == kKey || item.kind == kPad) return true;
+  if (!item.setting) return false;
   if (item.kind == kToggle) return IsOn(item);
   if (item.kind == kNumber) return Number(item) > 0;
   const std::string text = Text(item);

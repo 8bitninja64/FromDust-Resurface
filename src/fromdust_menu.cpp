@@ -68,6 +68,15 @@ class RecompMenu final : public rex::ui::DialogBase {
     // Keyboard navigation makes ImGui take every key while the menu is open, so the SDK's hotkey never
     // sees the second F1. The press that opened the menu can still arrive here: not that one.
     const bool f1 = ImGui::IsKeyPressed(ImGuiKey_F1, false) && NowMs() - shown_ > 250;
+    // While a control waits for its new key, keys mean nothing to the menu, also just after it.
+    if (menu::Capturing()) captured_ = NowMs();
+    const bool capturing = NowMs() - captured_ < 250;
+    if (capturing) {
+      io.ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
+      close_ = false;
+      return true;
+    }
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     if (close_ || !open || f1 || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
       close_ = false;
       return false;
@@ -81,6 +90,7 @@ class RecompMenu final : public rex::ui::DialogBase {
     first_ = true;
     shown_ = NowMs();
     status_.clear();
+    sure_ = nullptr;
     // Buttons held when the menu opens (A from the game's menu) only count after release.
     held_ = ~0u;
   }
@@ -104,12 +114,14 @@ class RecompMenu final : public rex::ui::DialogBase {
     ImGui::Spacing();
     for (const menu::Category& category : menu::kCategories) {
       if (!ImGui::CollapsingHeader(category.label, ImGuiTreeNodeFlags_DefaultOpen)) continue;
+      ImGui::PushID(category.label);
       for (const menu::Item& item : category.items) {
-        if (!menu::Find(item.setting)) continue;
-        ImGui::PushID(item.setting);
+        if (item.setting && !menu::Find(item.setting)) continue;
+        ImGui::PushID(item.label);
         DrawItem(item);
         ImGui::PopID();
       }
+      ImGui::PopID();
     }
     ImGui::Spacing();
     ImGui::Separator();
@@ -146,6 +158,34 @@ class RecompMenu final : public rex::ui::DialogBase {
           if (i == current) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
+        break;
+      }
+      case menu::kKey:
+      case menu::kPad: {
+        const bool waiting = menu::Capturing(item);
+        if (waiting) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.3f, 1.0f));
+        if (ImGui::Button((menu::Shown(item) + "##v").c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0)) &&
+            !menu::Capturing())
+          menu::SetSetting("fromdust.capture", menu::CaptureName(item));
+        if (waiting) ImGui::PopStyleColor();
+        break;
+      }
+      case menu::kChoice: {
+        if (ImGui::ArrowButton("##less", ImGuiDir_Left)) item.step_to(-1, false);
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##more", ImGuiDir_Right)) item.step_to(1, false);
+        ImGui::SameLine();
+        ImGui::TextUnformatted(menu::Shown(item).c_str());
+        break;
+      }
+      case menu::kCommand: {
+        const bool sure = sure_ == &item;
+        if (ImGui::Button(sure ? "Press again to confirm##v" : "Go##v")) {
+          sure_ = sure ? nullptr : &item;
+          if (sure) item.run();
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", menu::Shown(item).c_str());
         break;
       }
       case menu::kNumber: {
@@ -241,6 +281,8 @@ class RecompMenu final : public rex::ui::DialogBase {
   bool first_ = false;
   bool close_ = false;
   int64_t shown_ = 0;
+  int64_t captured_ = -1000;
+  const menu::Item* sure_ = nullptr;  // a command pressed once
   bool dirty_ = false;
   std::string status_;
   ImGuiConfigFlags saved_flags_ = 0;

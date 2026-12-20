@@ -16,16 +16,16 @@ endif ()
 rexglue_project(fromdust OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp src/fromdust_mouse.cpp src/fromdust_menu_entry.cpp)
+set(FROMDUST_HOST_SOURCES src/fromdust_hooks.cpp src/fromdust_mouse.cpp src/fromdust_menu_entry.cpp src/fromdust_audio.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(fromdust_common OBJECT ${FROMDUST_HOST_SOURCES})
 rexglue_setup_host_library(fromdust_common)
 
 if (WIN32)
-  add_executable(fromdust WIN32 src/main.cpp src/fromdust_menu.cpp)
+  add_executable(fromdust WIN32 src/main.cpp src/fromdust_menu.cpp src/fromdust_saves.cpp src/fromdust_remap.cpp)
 else ()
-  add_executable(fromdust src/main.cpp src/fromdust_menu.cpp)
+  add_executable(fromdust src/main.cpp src/fromdust_menu.cpp src/fromdust_saves.cpp src/fromdust_remap.cpp)
 endif ()
 
 rexglue_setup_target(fromdust)

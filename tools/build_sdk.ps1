@@ -1,7 +1,8 @@
 # Thin wrapper: builds the patched ReXGlue SDK used by this trial.
 # Result: <_Tools>/rexglue-sdk-0.15.0-fromdust = the prebuilt v0.15.0 SDK with its D3D12 backend
 # (bin/rexgpu-xenos-d3d12.dll) rebuilt from source with patches/rexglue-sdk-0.15.0-raw16.patch
-# and the -32 clamp from tools/patch_resolve_clamp.cpp.
+# and the -32 clamp from tools/patch_resolve_clamp.cpp. Its SDL input driver (bin/rexhid-sdl3.dll) is rebuilt
+# with patches/rexglue-sdk-0.15.0-input-deadlock.patch.
 # Needs: the SDK source at tag v0.15.0 with submodules (git submodule update --init --depth 1),
 # LLVM 22 (ReXGlue refuses older Clang on Windows), VS 2022 Build Tools for the Windows SDK.
 param(
@@ -22,6 +23,10 @@ try {
     git apply "$root/patches/rexglue-sdk-0.15.0-raw16.patch"
     if ($LASTEXITCODE) { throw "git apply failed" }
   }
+  if (-not (Select-String -Quiet -Path src/hid/sdl3/sdl3_input_driver.cpp -Pattern "pump_queued")) {
+    git apply "$root/patches/rexglue-sdk-0.15.0-input-deadlock.patch"
+    if ($LASTEXITCODE) { throw "git apply failed" }
+  }
 } finally { Pop-Location }
 
 $tools = "$root/out/tools"
@@ -38,7 +43,7 @@ try {
     cmake --preset win-amd64 -DREXGLUE_BUILD_TESTS=OFF
     if ($LASTEXITCODE) { throw "SDK configure failed" }
   }
-  cmake --build out/build/win-amd64 --config Release --target rexgpu-xenos-d3d12
+  cmake --build out/build/win-amd64 --config Release --target rexgpu-xenos-d3d12 rexhid-sdl3
   if ($LASTEXITCODE) { throw "SDK build failed" }
 } finally { Pop-Location }
 
@@ -46,5 +51,7 @@ if (-not (Test-Path $Output)) {
   New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
   Copy-Item -Recurse $Prebuilt $Output
 }
-Copy-Item -Force "$Source/out/win-amd64/Release/rexgpu-xenos-d3d12.dll" "$Output/bin/"
+foreach ($dll in "rexgpu-xenos-d3d12.dll", "rexhid-sdl3.dll") {
+  Copy-Item -Force "$Source/out/win-amd64/Release/$dll" "$Output/bin/"
+}
 "patched SDK: $(Resolve-Path $Output)"

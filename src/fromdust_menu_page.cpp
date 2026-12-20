@@ -42,8 +42,7 @@ using Clock = std::chrono::steady_clock;
 constexpr int kRows = 5;
 constexpr uint32_t kStateMain = 0, kStatePanel = 3, kStatePage = 9;
 constexpr auto kSelectDelay = std::chrono::milliseconds(80);  // more than two Flash frames
-constexpr int kPanelRows = 4;
-static_assert(std::size(menu::kCategories) <= kPanelRows);
+constexpr int kPanelRows = 4;  // all the Flash panel has; more categories scroll
 
 // Where the "sign in to Xbox LIVE" popup for Leaderboards is built: main menu and pause menu.
 constexpr uint32_t kMainMenuLeaderboards = 0x8A05A9A0;
@@ -71,6 +70,7 @@ struct Page {
   bool select = false;  // highlight the selected row again at select_at
   Clock::time_point select_at{};
   int held = 0;  // left/right held: -1, 0, 1
+  const menu::Item* sure = nullptr;  // a command pressed once: the next A runs it
   Clock::time_point repeat{};
   bool dirty = false;  // changed, not saved yet
   Clock::time_point changed{};
@@ -133,10 +133,13 @@ int Count() {
   return g.category < 0 ? int(std::size(menu::kCategories)) : int(menu::kCategories[g.category].items.size());
 }
 
+int Rows() { return g.category < 0 ? kPanelRows : kRows; }
+
 Row RowAt(int index) {
   const menu::Item* item = ItemAt(index);
   if (!item) return {" ", 0};
-  Row row{std::string(item->label) + ": " + menu::Shown(*item), menu::IsActive(*item)};
+  const std::string shown = g.sure == item ? "press A again" : menu::Shown(*item);
+  Row row{item->label + (shown.empty() ? "" : ": " + shown), menu::IsActive(*item)};
   if (menu::RestartPending(*item)) row.text += " (after restart)";
   return row;
 }
@@ -182,7 +185,7 @@ void SetSelection(uint8_t* base) {
   const uint32_t row = uint32_t(g.cursor - g.top);
   Store(base, g.object + 12, row);
   Store(base, g.object + 24, row);
-  Store(base, g.object + 20, uint32_t(std::min(Count(), kRows) - 1));
+  Store(base, g.object + 20, uint32_t(std::min(Count(), Rows()) - 1));
 }
 
 void SetState(uint8_t* base, uint32_t state) {
@@ -190,17 +193,24 @@ void SetState(uint8_t* base, uint32_t state) {
   Store(base, g.object + 44, state);
 }
 
+// The categories in the panel; "..." on the first or last row says that there are more that way.
+void ShowCategories(PPCContext& ctx, uint8_t* base) {
+  for (int i = 0; i < kPanelRows; ++i) {
+    const int at = g.top + i;
+    std::string text = at < Count() ? menu::kCategories[at].label : " ";
+    if ((i == 0 && at > 0) || (i == kPanelRows - 1 && at + 1 < Count())) text += " ...";
+    const Scratch scratch(ctx, base);
+    Call(ctx, base, sub_8A1511F0, {Movie(base), uint32_t(i), scratch.Text(text)});
+  }
+}
+
 // The side panel with the categories, set up by the game as Help & Options, then our rows.
 void OpenPanel(PPCContext& ctx, uint8_t* base, int cursor) {
   Call(ctx, base, __imp__sub_8A056F28, {g.object});
   g.category = -1;
   g.cursor = cursor;
-  g.top = 0;
-  for (int i = 0; i < kPanelRows; ++i) {
-    const Scratch scratch(ctx, base);
-    const uint32_t text = scratch.Text(i < Count() ? menu::kCategories[i].label : " ");
-    Call(ctx, base, sub_8A1511F0, {Movie(base), uint32_t(i), text});
-  }
+  g.top = std::max(0, cursor - kPanelRows + 1);
+  ShowCategories(ctx, base);
   SetSelection(base);
   SetState(base, kStatePanel);
   SelectLater();
@@ -238,21 +248,48 @@ void Close(PPCContext& ctx, uint8_t* base) {
 // The game moved its selection (with wrap) inside the visible rows: scroll longer lists.
 void Moved(PPCContext& ctx, uint8_t* base) {
   const int old = int(Load(base, g.object + 12)), now = int(Load(base, g.object + 24));
-  const int count = Count(), last = std::min(count, kRows) - 1;
+  const int rows = Rows(), top = g.top;
+  const int count = Count(), last = std::min(count, rows) - 1;
   if (old == now || old < 0 || old > last) return;
-  if (count <= kRows) {
+  g.sure = nullptr;
+  if (count <= rows) {
     g.cursor = now;
   } else {
     const bool down = now == old + 1 || (old == last && now == 0);
     g.cursor = (g.cursor + (down ? 1 : count - 1)) % count;
-    g.top = std::clamp(g.top, g.cursor - kRows + 1, g.cursor);
+    g.top = std::clamp(g.top, g.cursor - rows + 1, g.cursor);
   }
   SetSelection(base);
   Select(ctx, base, g.cursor - g.top, old);
-  if (g.category >= 0) ShowRows(ctx, base, false);
+  if (g.category >= 0) {
+    ShowRows(ctx, base, false);
+  } else if (g.top != top) {
+    ShowCategories(ctx, base);
+    SelectLater();
+  }
 }
 
 void Change(PPCContext& ctx, uint8_t* base, const menu::Item& item, int direction, bool wrap) {
+  using enum menu::Item::Kind;
+  if (item.kind == kKey || item.kind == kPad) {
+    if (!wrap) return;  // A only
+    Sound(ctx, base, kSoundOk);
+    if (rex::ui::IUISystem* ui = REX_UI())
+      ui->PostTask([&item] { menu::SetSetting("fromdust.capture", menu::CaptureName(item)); });
+    return;
+  }
+  if (item.kind == kChoice) {
+    Sound(ctx, base, kSoundOk);
+    return item.step_to(direction, wrap);
+  }
+  if (item.kind == kCommand) {
+    if (!wrap) return;
+    Sound(ctx, base, kSoundOk);
+    const bool sure = g.sure == &item;
+    g.sure = sure ? nullptr : &item;
+    if (rex::ui::IUISystem* ui = REX_UI(); sure && ui) ui->PostTask([&item] { item.run(); });
+    return;
+  }
   std::string text = menu::Stepped(item, direction, wrap);
   if (text == menu::Text(item) && menu::Current(item) >= 0) return;
   Sound(ctx, base, kSoundOk);
@@ -315,6 +352,8 @@ void Input(PPCContext& ctx, uint8_t* base, bool moved, bool a, bool b) {
     OpenPage(ctx, base, g.cursor);
     return;
   }
+  // The game gets no input while a control waits for its new key.
+  if (menu::Capturing()) return ShowRows(ctx, base, false);
   const menu::Item* item = ItemAt(g.cursor);
   const int sideways = Sideways(ctx, base);
   if (item && (a || sideways)) Change(ctx, base, *item, a ? 1 : sideways, a);

@@ -29,7 +29,10 @@
 #include <windows.h>
 #endif
 
+#include "fromdust_keys.h"
 #include "fromdust_menu.h"
+#include "fromdust_remap.h"
+#include "fromdust_saves.h"
 #include "fromdust_settings.h"
 #include "generated/default/fromdust_init.h"
 
@@ -167,6 +170,7 @@ void ControlClock(std::stop_token stop) {
       }
     }
     UpdateAspect(present_aspect);
+    TickFromdustRemap();
     // fromdust.mouse_cursor: lock the pointer in the god view, so the mouse moves the Breath by
     // motion (src/fromdust_mouse.cpp); free it everywhere else.
     {
@@ -238,18 +242,9 @@ class FromdustApp : public rex::app::TitleApp {
     // speeds up the cursor (X), 1-4 pick a power (D pad), arrows move the camera, Space sends a
     // man (A), Backspace cancels (B), Tab opens the Memory of the Tribe (Back), Return pauses.
     // A controller keeps working alongside. Title layer, so the config file still wins.
-    for (const auto& [name, value] : {std::pair{"hid.mnk_mode", "true"},
-                                      {"hid.keybind_left_trigger", "LMB,I"},
-                                      {"hid.keybind_right_trigger", "RMB,O"},
-                                      {"hid.keybind_left_shoulder", "Q"},
-                                      {"hid.keybind_right_shoulder", "E"},
-                                      {"hid.keybind_x", "Shift,L"},
-                                      {"hid.keybind_dpad_up", "1,Shift+Up"},
-                                      {"hid.keybind_dpad_right", "2,Shift+Right"},
-                                      {"hid.keybind_dpad_down", "3,Shift+Down"},
-                                      {"hid.keybind_dpad_left", "4,Shift+Left"}}) {
-      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, name, value));
-    }
+    REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "hid.mnk_mode", "true"));
+    for (const fromdust_keys::Control& control : fromdust_keys::kControls)
+      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, control.keybind, control.keys));
     // fromdust.fps (60 by default). The title presents every second vblank (30 fps on a 60 Hz
     // console), so the guest vblank rate is twice the target. Controls, animation
     // and videos follow real time by themselves; src/fromdust_hooks.cpp holds the terrain and water
@@ -260,6 +255,10 @@ class FromdustApp : public rex::app::TitleApp {
     g_registry = registry;
     fps_binding_ = GetFromdustSettings().fps.Bind([registry](const int32_t& fps) {
       (void)registry->SetText(rex::SettingLayer::kTitle, "gpu.vblank_rate", std::to_string(2 * fps));
+    });
+    // fromdust.speakers: read once, before the audio device opens.
+    speakers_binding_ = GetFromdustSettings().speakers.Bind([registry](const std::string& speakers) {
+      (void)registry->SetText(rex::SettingLayer::kTitle, "apu.force_stereo", speakers == "stereo" ? "true" : "false");
     });
     return {};
   }
@@ -273,6 +272,7 @@ class FromdustApp : public rex::app::TitleApp {
   }
 
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
+    StartFromdustSaves();
     if (!clock_control_.joinable()) clock_control_ = std::jthread(ControlClock);
     if (const char* path = std::getenv("FROMDUST_FPS_LOG"); path && *path && !fps_log_.joinable())
       fps_log_ = std::jthread(LogFrameRate, std::string(path));
@@ -298,10 +298,12 @@ class FromdustApp : public rex::app::TitleApp {
     fps_log_ = {};  // requests stop and joins
     clock_control_ = {};
     TitleApp::OnStop();
+    StopFromdustSaves();
   }
 
  private:
   rex::ScopeGuard fps_binding_;
+  rex::ScopeGuard speakers_binding_;
   std::jthread fps_log_;
   std::jthread fps_file_;
   std::jthread clock_control_;

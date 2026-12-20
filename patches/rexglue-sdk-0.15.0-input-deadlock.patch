@@ -1,0 +1,29 @@
+diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
+index 56d7a2e..236ac04 100644
+--- a/src/hid/sdl3/sdl3_input_driver.cpp
++++ b/src/hid/sdl3/sdl3_input_driver.cpp
+@@ -183,6 +183,7 @@ struct SDL3InputDriver::State {
+ 
+   std::atomic<bool> events_up{false};
+   std::atomic<bool> gamepad_up{false};
++  std::shared_ptr<std::atomic<bool>> pump_queued = std::make_shared<std::atomic<bool>>(false);
+ 
+   static bool EventWatch(void* userdata, SDL_Event* event);
+   void HandleEvent(const SDL_Event& event);
+@@ -402,7 +403,15 @@ void SDL3InputDriver::State::Pump() const {
+   if (!running || !events_up) {
+     return;
+   }
+-  std::ignore = context->RunOnUIThread([] { SDL_PumpEvents(); });
++  // From Dust: not waited for. Callers hold the input system's lock, which the UI thread takes when
++  // an overlay closes (ReleaseUIBlock), so waiting for that thread here can stop both for good.
++  if (pump_queued->exchange(true)) {
++    return;
++  }
++  context->PostToUIThread([queued = pump_queued] {
++    queued->store(false);
++    SDL_PumpEvents();
++  });
+ }
+ 
+ SDL3InputDriver::SDL3InputDriver() : SettingOwner("hid.sdl") {}

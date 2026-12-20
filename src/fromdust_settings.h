@@ -49,6 +49,20 @@ class FromdustSettings final : public rex::SettingOwner {
               "Cheat: the last level's four creation powers on every level, without villages or limits");
   REX_SETTING(bool, no_power_cooldown, false, "Cheat: powers from villages are always charged and never run out");
   REX_SETTING(bool, instant_pickup, false, "Cheat: the Breath picks up matter at once");
+
+  // Surround sound (src/fromdust_audio.cpp). The game always mixes 5.1.
+  REX_SETTING(std::string, speakers, "auto", "Speakers: auto (5.1 when the device has it) or stereo",
+              rex::kRequiresRestart);
+  REX_SETTING(f64, subwoofer_bass, 1.0, "Bass sent to the subwoofer of a 5.1 device (the game's own mix has none in play)",
+              rex::Range{0.0, 2.0});
+
+  // Controller remap (src/fromdust_remap.cpp), changed in the menus. The keys are hid.keybind_*.
+  REX_SETTING(std::string, pad_buttons, "", "Controller buttons that act as another, such as a=b,b=a");
+  REX_SETTING(std::string, capture, "", "The control that waits for a new key or button (menus only)", rex::kNoSave);
+
+  // Save slots and backups (src/fromdust_saves.cpp).
+  REX_SETTING(i32, save_slot, 1, "Save slot", rex::Range{1, 5}, rex::kRequiresRestart);
+  REX_SETTING(bool, auto_backup, true, "Copy the save after every change (user/backups)");
 };
 
 FromdustSettings& GetFromdustSettings();

@@ -2,7 +2,7 @@
 
 A static recompilation of the Xbox Live Arcade release of From Dust (title 58410A91) to native
 Windows x86-64, built on the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0 with
-one small SDK patch (`patches/rexglue-sdk-0.15.0-raw16.patch`).
+two small SDK patches (`patches/`).
 
 No game files or generated code are in this repository. You need your own copy of the game.
 
@@ -23,14 +23,42 @@ No game files or generated code are in this repository. You need your own copy o
 ## Recomp Settings menu
 
 Choose **Recomp Settings** in the main menu or the pause menu (it takes the place of Leaderboards, which
-needs Xbox LIVE). It is part of the game's own menus: pick a category, then change a value with A or
-left/right; B goes back. **F1** opens the same settings in an overlay at any time; Esc, B or F1 closes
+needs Xbox LIVE). It is part of the game's own menus: pick a category ("..." means that the
+list goes on), then change a value with A or left/right; B goes back. **F1** opens the same settings in an overlay at any time; Esc, B or F1 closes
 it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open.
 
 Both change the options while the game runs and save them to the config file: frame rate, aspect ratio,
-internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, volume, the
-mouse cursor and its speed, keyboard and mouse, vibration, intro and cinematic skipping, fast forward
-speed, its controller button and the cheats.
+internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, volume,
+speakers, the mouse cursor and its speed, keys and controller buttons, vibration, intro and cinematic
+skipping, fast forward speed, its controller button, save slots and backups, and the cheats.
+
+## Save slots and backups
+
+Recomp Settings > **Saves**:
+
+- **Save slot**: five separate games, each with its own story progress and maps. Choose one, then
+  "Switch to this slot" (A twice). The game restarts; save first when you are in a map.
+- **Automatic backups** (on by default): a few seconds after the game saves, the save is copied to
+  `user/backups/slot<n>/<date>-<time>` (UTC). The 10 newest stay, then one per hour (24) and one per day (30).
+  Files that did not change take no extra space, so a backup is usually 2 to 3 MB.
+- **Restore this backup**: choose one with left/right, then A twice. The game restarts with it. What you
+  had before is backed up first, so you can go back.
+
+Achievements and settings are shared by all slots.
+
+## Remapping
+
+Recomp Settings > **Keyboard** or **Controller**: press A on an action, then press the new key, mouse button
+or controller button. If another action had it, the two swap. Holding Esc, or waiting 8 seconds, cancels.
+"Reset all" at the end of the page brings the defaults back. The sticks cannot be remapped, nor the mouse
+wheel; the game's own button pictures always show the original buttons.
+
+## Surround sound
+
+The game mixes 5.1, and plays it when the Windows output device is set to 5.1 or more; otherwise it is mixed down to stereo.
+Recomp Settings > **Audio** shows which is in use and has the levels of the center (voice), the rear speakers
+and the subwoofer. The game leaves the subwoofer channel empty in play, so this build feeds it the bass
+below 90 Hz of the other channels; 0% is the original mix.
 
 ## Cheats
 
@@ -66,6 +94,12 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `fromdust.instant_pickup` | `false` | Cheat: the Breath fills up in one go. |
 | `fromdust.mouse_cursor` | `true` | The mouse moves the Breath in the god view. |
 | `fromdust.mouse_sensitivity` | `1` | Mouse speed for the Breath, 0.1 to 5. |
+| `fromdust.save_slot` | `1` | Save slot, 1 to 5 (after a restart). |
+| `fromdust.auto_backup` | `true` | Copies the save after every change. |
+| `fromdust.speakers` | `auto` | `auto` (5.1 when the device has it) or `stereo` (after a restart). |
+| `fromdust.subwoofer_bass` | `1` | Bass sent to the subwoofer, 0 (original) to 2. |
+| `apu.center` / `apu.surround` | `1` | Level of the center and the rear speakers, 0 to 2. |
+| `fromdust.pad_buttons` | empty | Controller remap, such as `a=b,b=a`; set by the menu. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
 | `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |
@@ -90,7 +124,7 @@ On by default, next to any controller:
 | Pause | Return | Start |
 | Fast forward | F6 | (`fromdust.fast_forward_button`) |
 
-In the god view the mouse pointer is captured and moves the Breath at screen speed (`fromdust.mouse_sensitivity`, default 1); the camera follows it as with the stick. Moving the stick or WASD takes over, moving the mouse takes it back; menus and overlays free the pointer. `fromdust.mouse_cursor = false` turns this off. Rebind keys with the `hid.keybind_*` settings (config file or settings overlay).
+In the god view the mouse pointer is captured and moves the Breath at screen speed (`fromdust.mouse_sensitivity`, default 1); the camera follows it as with the stick. Moving the stick or WASD takes over, moving the mouse takes it back; menus and overlays free the pointer. `fromdust.mouse_cursor = false` turns this off. Rebind keys in Recomp Settings > Keyboard, or with the `hid.keybind_*` settings in the config file (several keys separated by commas).
 
 ## Build and run
 

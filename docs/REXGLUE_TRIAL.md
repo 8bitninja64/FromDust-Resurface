@@ -724,3 +724,36 @@ mouse. `FromdustApp::OnTitleExit` (`src/main.cpp`) now shuts the program down fo
 stays for errors (bug check, unreadable title data). Checked: back, Yes from the main menu, and Yes after
 playing Map 3 and leaving it through the pause menu (which asks its own question and returns to the map
 screen). Both closed at once, with nothing in the log or the Windows event log. Keyboard only.
+
+## Save slots, backups, remapping, 5.1 (2026-12-20)
+
+**Saves** (`src/fromdust_saves.h/.cpp`). The save is `58410A91/profile` plus `B13EBABEBABEBABE/58410A91`, and
+both always move together. The active slot stays where the game looks; the others are in `slots/<n>`. Moving and
+restoring happen in `OnTitleLaunch`, before the title opens a file, and after a backup. `slots/active.txt` names
+both slots during a change, so a change that was cut short is finished at the next start. A thread compares
+sizes and times once a second and copies after 3 quiet seconds; a copy during which the files changed is
+thrown away. Files equal to those in the last backup are hard linked. Restarts use `rex::app::RequestRestart`.
+
+**Remapping** (`src/fromdust_remap.cpp`). Keys are the SDK's `hid.keybind_*`, read with its `IKeyCapture`
+(Shift, Ctrl and Alt on their own are added here). The SDK has no remap for controllers and merges the keyboard into the
+pad state, so buttons are remapped below it, in SDL's mapping of the controller. The menus (one is in another DLL) start a
+capture through the setting `fromdust.capture`. `FROMDUST_TEST_PAD=<file>` adds a virtual controller that holds the
+buttons named in the file.
+
+**5.1** (`src/fromdust_audio.cpp`). The game always submits six channels (FL FR C LFE RL RR, 256 samples each).
+`FROMDUST_AUDIO_LOG=<file>` writes the level of each: on Map 5 the center and rear carry sound of their own and the
+LFE stays at 0 in play. The SDK opens 5.1 when the device has it. Added: the low end of the five channels (two
+12 dB/octave low passes at 90 Hz) goes to the LFE, at 0.3 as devices play that channel 10 dB louder.
+
+**Menu.** The Flash side panel has only four rows, so the categories scroll, with "..." at the end that goes on.
+
+**SDK freeze fixed** (`patches/rexglue-sdk-0.15.0-input-deadlock.patch`). The game could stop for good when F1 was
+closed. The game thread polls the pads under the input system's lock, and the SDL driver waited there for the UI
+thread to pump events; `ReleaseUIBlock`, called on the UI thread when an overlay closes, waits for the same lock.
+The driver now posts the pump instead of waiting. Not specific to From Dust.
+
+Checked (keyboard and virtual controller, separate user folder): slot 1 to 2 and back, byte for byte the same; a
+change cut short half way; a backup after "Save game" on Map 3; restoring the older one from the pause menu;
+thinning of 89 backups; remapping, swapping, canceling and resetting in both menus, with a remapped button working at
+once; 5.1 with SDL's dummy device (six channels) and stereo; F1 opened and closed 60 times.
+Not checked: a real controller, and real 5.1 speakers.
