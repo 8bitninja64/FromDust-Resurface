@@ -4,9 +4,6 @@ A static recompilation of the Xbox Live Arcade release of From Dust (title 58410
 Windows x86-64, built on the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0 with
 one small SDK patch (`patches/rexglue-sdk-0.15.0-raw16.patch`).
 
-This is the main build since 2026-12-18. The earlier XenonRecomp build is kept on the branch
-`xenonrecomp-legacy` (tag `xenonrecomp-final`) for reference.
-
 No game files or generated code are in this repository. You need your own copy of the game.
 
 ## Status
