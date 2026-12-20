@@ -65,7 +65,9 @@ inline constexpr Choice kFiltering[] = {{"Game default", "-1"}, {"Off", "0"}, {"
 inline constexpr Choice kPadButton[] = {{"Off", ""}, {"Left stick", "LS"}, {"Right stick", "RS"}, {"Back", "Back"}};
 inline constexpr Choice kScale[] = {{"720p", "1"}, {"1440p", "2"}, {"2160p", "3"}, {"2880p", "4"}};
 
-inline constexpr Choice kShadows[] = {{"Original", "512"}, {"High", "1024"}};
+// "auto" uses HDR only on a display that is in HDR mode. "on" in the settings file forces it.
+inline constexpr Choice kHdr[] = {{"Off", "off"}, {"On", "auto"}};
+inline constexpr Choice kShadows[] = {{"Original", "512"}, {"High (slow at 2x, 3x)", "1024"}};
 
 inline constexpr Choice kSpeakers[] = {{"Auto", "auto"}, {"Stereo", "stereo"}};
 inline constexpr Choice kSlot[] = {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}};
@@ -210,6 +212,25 @@ inline constexpr Item kGraphics[] = {
      .scale = 100,
      .format = "%.0f%%"},
     {.label = "Distance blur", .kind = kToggle, .setting = "fromdust.distance_blur"},
+    {.label = "Texture pack", .kind = kToggle, .setting = "gpu.xenos.texture_pack"},
+    {.label = "Upscaling (FSR)", .kind = kToggle, .setting = "gpu.xenos.present_fsr"},
+    {.label = "FSR sharpness",
+     .kind = kNumber,
+     .setting = "gpu.xenos.present_fsr_sharpness",
+     .low = 0,
+     .high = 1,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "HDR", .kind = kList, .setting = "gpu.xenos.present_hdr", .choices = kHdr},
+    {.label = "HDR brightness",
+     .kind = kNumber,
+     .setting = "gpu.xenos.present_hdr_paper_white",
+     .low = 80,
+     .high = 500,
+     .step = 20,
+     .scale = 1,
+     .format = "%.0f nits"},
 };
 inline constexpr Item kAudio[] = {
     {.label = "Volume",

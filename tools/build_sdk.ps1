@@ -2,7 +2,8 @@
 # Result: <_Tools>/rexglue-sdk-0.15.0-fromdust = the prebuilt v0.15.0 SDK with its D3D12 backend
 # (bin/rexgpu-xenos-d3d12.dll) rebuilt from source with patches/rexglue-sdk-0.15.0-raw16.patch
 # and the -32 clamp from tools/patch_resolve_clamp.cpp. Its SDL input driver (bin/rexhid-sdl3.dll) is rebuilt
-# with patches/rexglue-sdk-0.15.0-input-deadlock.patch.
+# with patches/rexglue-sdk-0.15.0-input-deadlock.patch. patches/rexglue-sdk-0.15.0-graphics.patch adds
+# FSR, HDR and texture packs to the D3D12 backend (its shaders: tools/compile_shaders.ps1).
 # Needs: the SDK source at tag v0.15.0 with submodules (git submodule update --init --depth 1),
 # LLVM 22 (ReXGlue refuses older Clang on Windows), VS 2022 Build Tools for the Windows SDK.
 param(
@@ -25,6 +26,10 @@ try {
   }
   if (-not (Select-String -Quiet -Path src/hid/sdl3/sdl3_input_driver.cpp -Pattern "pump_queued")) {
     git apply "$root/patches/rexglue-sdk-0.15.0-input-deadlock.patch"
+    if ($LASTEXITCODE) { throw "git apply failed" }
+  }
+  if (-not (Select-String -Quiet -Path src/gpu/xenos/xenos_settings.h -Pattern "present_fsr")) {
+    git apply "$root/patches/rexglue-sdk-0.15.0-graphics.patch"
     if ($LASTEXITCODE) { throw "git apply failed" }
   }
 } finally { Pop-Location }

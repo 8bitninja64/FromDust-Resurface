@@ -2,7 +2,7 @@
 
 A static recompilation of the Xbox Live Arcade release of From Dust (title 58410A91) to native
 Windows x86-64, built on the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0 with
-two small SDK patches (`patches/`).
+three SDK patches (`patches/`).
 
 No game files or generated code are in this repository. You need your own copy of the game.
 
@@ -28,9 +28,41 @@ list goes on), then change a value with A or left/right; B goes back. **F1** ope
 it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open.
 
 Both change the options while the game runs and save them to the config file: frame rate, aspect ratio,
-internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, volume,
+internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, the graphics
+options below, volume,
 speakers, the mouse cursor and its speed, keys and controller buttons, vibration, intro and cinematic
 skipping, fast forward speed, its controller button, save slots and backups, and the cheats.
+
+## Graphics
+
+Recomp Settings > **Graphics**. The defaults are the original picture.
+
+- **Camera distance** and **Field of view**: see more of the land in the god view. The global view (RB) stays as it is.
+- **Shadow quality** (after a restart): High has twice the detail. Shadows already get sharper with the
+  resolution, so High is meant for the original one: at 2x it costs about 11 ms per frame (60 to 37 fps on an
+  RTX 3070 laptop).
+- **Shadow distance**: how far from the camera shadows reach, from the next map on.
+- **Distance blur**: off shows the far land sharp. It is the blur, not a draw distance, that hides it; plants are
+  already drawn to the horizon.
+- **Upscaling (FSR)**: AMD FSR 1 instead of plain stretching when the window has more pixels than the picture
+  (1024x600 times the resolution scale), plus sharpening. It costs about 0.3 ms.
+- **HDR** (after a restart): HDR10 on a display that is in HDR mode. The game's picture is made for SDR, so this
+  build makes bright lava, fire and glow brighter, up to the peak of the display. **HDR brightness** is the
+  brightness of white.
+- **Texture pack** (after a restart): see below.
+
+### Texture packs
+
+Set `gpu.xenos.texture_dump` to `true` and play: every texture the game shows is written to `user/texture_dump`
+as `<16 digits>_<size>_<format>.dds`. Make a sharper version of it at any size and save it in `user/textures`
+(subfolders are fine) under a name that starts with the same 16 digits. Remember to turn the dump off.
+
+- DDS with BC1 to BC5, BC7, RGBA8, BGRA8, RG8 or R8. Save it with mipmaps, or it flickers in the distance.
+- Keep the channels as they are in the dumped file, even when its colors look swapped: the game sorts them out.
+- Textures that the game makes as it runs (ground, water, shadows) and cube maps are not replaced.
+- The log says how many files were found, and which ones cannot be used and why.
+
+The dumped textures belong to the game. Do not share them.
 
 ## Save slots and backups
 
@@ -88,6 +120,16 @@ Put these on the command line (`--fromdust.fps=120`) or in the config file under
 | `fromdust.fast_forward_button` | empty | Controller button for fast forward: `LS`, `RS` or `Back`. |
 | `fromdust.fast_forward_speed` | `4` | Fast forward speed, 1 to 16. |
 | `fromdust.aspect_ratio` | `auto` | `auto` follows the window: 16:9 without the original 4% stretch, wider screens (21:9, 32:9) see more at the sides, 16:10 (Steam Deck) more height; HUD and menus stay 16:9 in the middle. Or a fixed `W:H`, or `original` for the game's own view. `gpu.resolution_scale_x` above `_y` sharpens the sides (3 x 2 ran at about 41 fps on the RTX 3070 laptop). |
+| `fromdust.camera_distance` | `1` | God view camera distance, 0.5 to 3. |
+| `fromdust.field_of_view` | `1` | God view width, 0.6 to 2. |
+| `fromdust.shadow_resolution` | `512` | Shadow map size, 256 to 1024 (after a restart). |
+| `fromdust.shadow_distance` | `1` | Shadow reach, 0.5 to 3 (from the next map on). |
+| `fromdust.distance_blur` | `true` | The game's blur of far land. |
+| `gpu.xenos.present_fsr` / `_sharpness` | `false` / `0.8` | FSR 1 upscaling and its sharpening, 0 to 1. |
+| `gpu.xenos.present_hdr` | `off` | `auto` uses HDR when the display is in HDR mode, `on` always (after a restart). |
+| `gpu.xenos.present_hdr_paper_white` / `_peak` | `200` / `0` | Brightness of white and of the highlights in nits; peak 0 asks the display. |
+| `gpu.xenos.texture_pack` / `_root` | `true` / `user/textures` | Replacement textures (after a restart). |
+| `gpu.xenos.texture_dump` / `_root` | `false` / `user/texture_dump` | Writes the game's textures (after a restart). |
 | `fromdust.unlock_all_levels` | `false` | Cheat: unlocks all 13 story maps and 30 challenges. The game saves the unlocks. |
 | `fromdust.all_powers` | `false` | Cheat: the last level's four powers on every level, see Cheats. |
 | `fromdust.no_power_cooldown` | `false` | Cheat: the powers your villages give are always charged and stay on until you turn them off. |

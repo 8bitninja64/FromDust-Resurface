@@ -757,3 +757,37 @@ change cut short half way; a backup after "Save game" on Map 3; restoring the ol
 thinning of 89 backups; remapping, swapping, canceling and resetting in both menus, with a remapped button working at
 once; 5.1 with SDL's dummy device (six channels) and stereo; F1 opened and closed 60 times.
 Not checked: a real controller, and real 5.1 speakers.
+
+## Graphics options (2026-12-20)
+
+**Camera** (`src/fromdust_camera.cpp`): scales the distances and angles of the god view behaviour in `sub_8A1FF3B0`.
+
+**Shadows** (`src/fromdust_shadows.cpp`). The sun shadow is an atlas of four 512x512 cascades. `sub_82168D20`
+(constructor, type 3) sets its size, `sub_82168C10` and `sub_821689F0` the filter texture. `sub_8210DAC8` loads
+the render settings (f_MaxShadowDist at +0x42C). In Default.exe Ghidra shows code at 0x8210xxxx to 0x8216xxxx
+0x3000 higher than codegen. Draw distance: raising the culling distances ten times and forcing the best plant detail
+changed nothing that can be seen. The far land is hidden by fog and by depth of field, which
+`sub_821C63C0` (option ENABLE_DOF at +72) now can leave out.
+
+**SDK** (`patches/rexglue-sdk-0.15.0-graphics.patch`, D3D12 only, all `gpu.xenos.*`):
+
+- FSR 1: `guest_output_easu.ps.hlsl` into a texture of the output size, then RCAS in `guest_output_post.ps.hlsl`.
+  When the picture has enough pixels, only the sharpening runs.
+- HDR: a R10G10B10A2 swap chain in ST.2084. Picture and overlays are put together in RGBA16F in guest gamma and
+  converted at the end. Bright areas with strongly saturated red to yellow go up to the peak, other bright ones 15% of the way. An
+  earlier, wider range made sunlit sand glare.
+- Texture packs (`texture_pack.cpp`): key = XXH3 of the untiled level 0, its size and format. The guest texture is
+  still loaded; the replacement only gives another view. Left out: pages the GPU wrote, and textures loaded eight times
+  in quick succession. `tools/texture_pack_test.cpp` makes a pack with a grid on every texture.
+
+God view of Map 2, RTX 3070 laptop, V-sync off, target 120, 1280x720 window. The counter counts presented frames:
+
+| Resolution | Plain | Shadows High | FSR | FSR + HDR | Blur off |
+| --- | --- | --- | --- | --- | --- |
+| 1x | 5.0 ms | 7.9 ms | 5.3 ms | 5.6 ms | |
+| 2x | 16.4 ms | 27.4 ms | | | 16.7 ms |
+| 3x | 37.0 ms | 60.2 ms | | | |
+
+Checked: each option on Map 2, the blur also on Map 3, a 99 texture pack at twice the size on Maps 2 and 3, both menus, FSR switched
+while running. HDR was checked on an SDR display only: with white and peak at 80 nits Windows shows the same picture as
+without HDR, and higher values brighten lava (Map 10) and leave sand alone (Map 5). Not checked: a real HDR display.
