@@ -281,6 +281,18 @@ class FromdustApp : public rex::app::TitleApp {
     return TitleApp::OnTitleLaunch(title);
   }
 
+  // "Exit game" has already asked "Are you sure you want to quit the game?" on the game's own page,
+  // so Yes closes the program. The SDK's default shows a second box (Restart / Exit) that needs a
+  // mouse; it stays for errors only, where it tells what went wrong.
+  void OnTitleExit(rex::kernel::TitleExitReason reason) override {
+    using Reason = rex::kernel::TitleExitReason;
+    if (reason == Reason::kNormalExit || reason == Reason::kHardExit) {
+      rex::app::RequestShutdown(0);
+      return;
+    }
+    TitleApp::OnTitleExit(reason);
+  }
+
   void OnStop() override {
     fps_file_ = {};
     fps_log_ = {};  // requests stop and joins

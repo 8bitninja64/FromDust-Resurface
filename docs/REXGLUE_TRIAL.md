@@ -715,3 +715,12 @@ menu's "state after a popup" (+48) had been left on Leaderboards.
 
 Saves: the profile is `user/58410A91/profile`, but each map's progress is in
 `user/B13EBABEBABEBABE/58410A91/00000001/DUST/MAP_xx.SAV`. Test with `--app.user_root=<other folder>`.
+
+## Exit game closes the program (2026-12-20)
+
+"Exit game" in the main menu asks "Are you sure you want to quit the game?" on the game's own page. After
+Yes the SDK's `TitleApp::OnTitleExit` showed a second box ("Title exited", Restart / Exit) that needed a
+mouse. `FromdustApp::OnTitleExit` (`src/main.cpp`) now shuts the program down for a normal exit; the box
+stays for errors (bug check, unreadable title data). Checked: back, Yes from the main menu, and Yes after
+playing Map 3 and leaving it through the pause menu (which asks its own question and returns to the map
+screen). Both closed at once, with nothing in the log or the Windows event log. Keyboard only.
