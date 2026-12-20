@@ -33,6 +33,19 @@ class FromdustSettings final : public rex::SettingOwner {
   REX_SETTING(std::string, aspect_ratio, "auto",
               "Aspect ratio: auto (follow the window), W:H such as 21:9, or original");
 
+  // The god view's camera (src/fromdust_camera.cpp).
+  REX_SETTING(f64, camera_distance, 1.0, "God view: camera distance (1 = original, 2 = twice as far)",
+              rex::Range{0.5, 3.0});
+  REX_SETTING(f64, field_of_view, 1.0, "God view: field of view (1 = original, 1.5 = half as much again)",
+              rex::Range{0.6, 2.0});
+
+  // Shadows and the far view (src/fromdust_shadows.cpp).
+  REX_SETTING(i32, shadow_resolution, 512, "Shadow map tile: 512 (original) or 1024 (sharper)", rex::Range{256, 1024},
+              rex::kRequiresRestart);
+  REX_SETTING(f64, shadow_distance, 1.0, "How far the sun's shadows reach (1 = original), from the next map on",
+              rex::Range{0.5, 3.0});
+  REX_SETTING(bool, distance_blur, true, "Blur the distance (depth of field, original); off = sharp far view");
+
   // The Breath follows the mouse pointer in the god view (src/fromdust_mouse.cpp). Moving the
   // mouse hands it control, the left stick or WASD takes it back.
   REX_SETTING(bool, mouse_cursor, true, "The Breath follows the mouse");

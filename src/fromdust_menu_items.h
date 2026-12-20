@@ -65,6 +65,8 @@ inline constexpr Choice kFiltering[] = {{"Game default", "-1"}, {"Off", "0"}, {"
 inline constexpr Choice kPadButton[] = {{"Off", ""}, {"Left stick", "LS"}, {"Right stick", "RS"}, {"Back", "Back"}};
 inline constexpr Choice kScale[] = {{"720p", "1"}, {"1440p", "2"}, {"2160p", "3"}, {"2880p", "4"}};
 
+inline constexpr Choice kShadows[] = {{"Original", "512"}, {"High", "1024"}};
+
 inline constexpr Choice kSpeakers[] = {{"Auto", "auto"}, {"Stereo", "stereo"}};
 inline constexpr Choice kSlot[] = {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}};
 
@@ -181,6 +183,34 @@ inline constexpr Item kDisplay[] = {
     {.label = "V-sync", .kind = kToggle, .setting = "gpu.vsync"},
     {.label = "Fullscreen", .kind = kToggle, .setting = "ui.fullscreen"},
 };
+inline constexpr Item kGraphics[] = {
+    {.label = "Camera distance",
+     .kind = kNumber,
+     .setting = "fromdust.camera_distance",
+     .low = 0.5,
+     .high = 3,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "Field of view",
+     .kind = kNumber,
+     .setting = "fromdust.field_of_view",
+     .low = 0.6,
+     .high = 2,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "Shadow quality", .kind = kList, .setting = "fromdust.shadow_resolution", .choices = kShadows},
+    {.label = "Shadow distance",
+     .kind = kNumber,
+     .setting = "fromdust.shadow_distance",
+     .low = 0.5,
+     .high = 3,
+     .step = 0.1,
+     .scale = 100,
+     .format = "%.0f%%"},
+    {.label = "Distance blur", .kind = kToggle, .setting = "fromdust.distance_blur"},
+};
 inline constexpr Item kAudio[] = {
     {.label = "Volume",
      .kind = kNumber,
@@ -277,7 +307,7 @@ inline constexpr auto kPads = [] {
   return items;
 }();
 // The game's page has a check mark on its first four rows, used or not: keep four items or more.
-inline constexpr Category kCategories[] = {{"Display", kDisplay}, {"Audio", kAudio},   {"Controls", kMouse},
+inline constexpr Category kCategories[] = {{"Display", kDisplay}, {"Graphics", kGraphics}, {"Audio", kAudio},   {"Controls", kMouse},
                                            {"Keyboard", kKeys},   {"Controller", kPads}, {"Game", kGame},
                                            {"Saves", kSaves},     {"Cheats", kCheats}};
 
