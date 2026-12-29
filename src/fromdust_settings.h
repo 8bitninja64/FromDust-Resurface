@@ -69,8 +69,25 @@ class FromdustSettings final : public rex::SettingOwner {
   REX_SETTING(f64, subwoofer_bass, 1.0, "Bass sent to the subwoofer of a 5.1 device (the game's own mix has none in play)",
               rex::Range{0.0, 2.0});
 
-  // Controller remap (src/fromdust_remap.cpp), changed in the menus. The keys are hid.keybind_*.
-  REX_SETTING(std::string, pad_buttons, "", "Controller buttons that act as another, such as a=b,b=a");
+  // The controller button each action is on (src/fromdust_remap.cpp), changed in the menus and the
+  // launcher. Names as in src/fromdust_keys.h. The keys are hid.keybind_*.
+  REX_SETTING(std::string, pad_a, "a", "The button that acts as A");
+  REX_SETTING(std::string, pad_b, "b", "The button that acts as B");
+  REX_SETTING(std::string, pad_x, "x", "The button that acts as X");
+  REX_SETTING(std::string, pad_y, "y", "The button that acts as Y");
+  REX_SETTING(std::string, pad_lb, "lb", "The button that acts as LB");
+  REX_SETTING(std::string, pad_rb, "rb", "The button that acts as RB");
+  REX_SETTING(std::string, pad_lt, "lt", "The button that acts as LT");
+  REX_SETTING(std::string, pad_rt, "rt", "The button that acts as RT");
+  REX_SETTING(std::string, pad_back, "back", "The button that acts as BACK");
+  REX_SETTING(std::string, pad_start, "start", "The button that acts as START");
+  REX_SETTING(std::string, pad_ls, "ls", "The button that acts as LS");
+  REX_SETTING(std::string, pad_rs, "rs", "The button that acts as RS");
+  REX_SETTING(std::string, pad_dpad_up, "dpad_up", "The button that acts as DPAD_UP");
+  REX_SETTING(std::string, pad_dpad_down, "dpad_down", "The button that acts as DPAD_DOWN");
+  REX_SETTING(std::string, pad_dpad_left, "dpad_left", "The button that acts as DPAD_LEFT");
+  REX_SETTING(std::string, pad_dpad_right, "dpad_right", "The button that acts as DPAD_RIGHT");
+  REX_SETTING(std::string, pad_buttons, "", "Remap of older versions, taken over into pad_* at the start");
   REX_SETTING(std::string, capture, "", "The control that waits for a new key or button (menus only)", rex::kNoSave);
 
   // Save slots and backups (src/fromdust_saves.cpp).

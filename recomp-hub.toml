@@ -99,6 +99,8 @@ set = { "gpu/resolution_scale_x" = "3", "gpu/resolution_scale_y" = "3", "fromdus
 [options]
 format = "ini"
 reset = true
+# The words of [fromdust] pad_* in FromDust.ini (src/fromdust_keys.h), quoted as TOML wants them.
+buttons = { a = "'a'", b = "'b'", x = "'x'", y = "'y'", lb = "'lb'", rb = "'rb'", lt = "'lt'", rt = "'rt'", back = "'back'", start = "'start'", ls = "'ls'", rs = "'rs'", dpad_up = "'dpad_up'", dpad_down = "'dpad_down'", dpad_left = "'dpad_left'", dpad_right = "'dpad_right'" }
 
 [[options.categories]]
 id = "display"
@@ -511,7 +513,7 @@ choices = [
 [[options.categories]]
 id = "controls"
 label = "Controls"
-help = "Keys and controller buttons are changed in the game: F1, Keyboard and Controller."
+help = "Mouse, vibration and controller buttons. Keys are changed in the game: F1, Keyboard."
 
 [[options.categories.rows]]
 id = "mouse_breath"
@@ -580,6 +582,119 @@ choices = [
   { id = "off", label = "Off", set = { "hid/vibration" = "false" } },
   { id = "on", label = "On", set = { "hid/vibration" = "true" } },
 ]
+
+# Controller buttons: the launcher shows them on a page of their own, F1 under Controller.
+[[options.categories.rows]]
+id = "pad_lt"
+label = "Absorb"
+kind = "button"
+key = "fromdust/pad_lt"
+default = "lt"
+
+[[options.categories.rows]]
+id = "pad_rt"
+label = "Release"
+kind = "button"
+key = "fromdust/pad_rt"
+default = "rt"
+
+[[options.categories.rows]]
+id = "pad_a"
+label = "Select / call the men"
+kind = "button"
+key = "fromdust/pad_a"
+default = "a"
+
+[[options.categories.rows]]
+id = "pad_b"
+label = "Cancel / back"
+kind = "button"
+key = "fromdust/pad_b"
+default = "b"
+
+[[options.categories.rows]]
+id = "pad_x"
+label = "Faster Breath"
+kind = "button"
+key = "fromdust/pad_x"
+default = "x"
+
+[[options.categories.rows]]
+id = "pad_y"
+label = "Y button"
+kind = "button"
+key = "fromdust/pad_y"
+default = "y"
+
+[[options.categories.rows]]
+id = "pad_lb"
+label = "Zoom on a man"
+kind = "button"
+key = "fromdust/pad_lb"
+default = "lb"
+
+[[options.categories.rows]]
+id = "pad_rb"
+label = "Global view"
+kind = "button"
+key = "fromdust/pad_rb"
+default = "rb"
+
+[[options.categories.rows]]
+id = "pad_dpad_up"
+label = "Power up"
+kind = "button"
+key = "fromdust/pad_dpad_up"
+default = "dpad_up"
+
+[[options.categories.rows]]
+id = "pad_dpad_right"
+label = "Power right"
+kind = "button"
+key = "fromdust/pad_dpad_right"
+default = "dpad_right"
+
+[[options.categories.rows]]
+id = "pad_dpad_down"
+label = "Power down"
+kind = "button"
+key = "fromdust/pad_dpad_down"
+default = "dpad_down"
+
+[[options.categories.rows]]
+id = "pad_dpad_left"
+label = "Power left"
+kind = "button"
+key = "fromdust/pad_dpad_left"
+default = "dpad_left"
+
+[[options.categories.rows]]
+id = "pad_start"
+label = "Pause"
+kind = "button"
+key = "fromdust/pad_start"
+default = "start"
+
+[[options.categories.rows]]
+id = "pad_back"
+label = "Memory of the Tribe"
+kind = "button"
+key = "fromdust/pad_back"
+default = "back"
+
+[[options.categories.rows]]
+id = "pad_ls"
+label = "Left stick press"
+kind = "button"
+key = "fromdust/pad_ls"
+default = "ls"
+
+[[options.categories.rows]]
+id = "pad_rs"
+label = "Right stick press"
+kind = "button"
+key = "fromdust/pad_rs"
+default = "rs"
 
 [[options.categories]]
 id = "game"

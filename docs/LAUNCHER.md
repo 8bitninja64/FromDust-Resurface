@@ -20,7 +20,8 @@ in `tools/fetch.ps1`. Everything about this game is in `recomp-hub.toml`. Do not
 
 - **Settings** are in `FromDust.ini` beside the program, for the launcher, F1 and Recomp Settings alike. The file
   is the SDK's TOML: words are in single quotes, decimals written as the game does. A new menu item in
-  `src/fromdust_menu_items.h` needs its row in the manifest. Keys and buttons are only in the game.
+  `src/fromdust_menu_items.h` needs its row in the manifest. Keys are only in the game. Controller buttons
+  (`kind = "button"`) are `fromdust.pad_*`, from the table in `src/fromdust_keys.h`.
   An old `fromdust.toml` is copied on the first start.
   The launcher starts a new file with `;` comments, which TOML does not know: the program turns them into `#`.
 - **Background**: `src/fromdust_launcher_art.cpp` takes a picture of the title screen the first time it is up

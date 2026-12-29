@@ -152,6 +152,8 @@ class RecompMenu final : public rex::ui::DialogBase {
     for (const menu::Category& category : menu::kCategories) {
       if (!ImGui::CollapsingHeader(category.label, ImGuiTreeNodeFlags_DefaultOpen)) continue;
       ImGui::PushID(category.label);
+      if (category.items.data() == menu::kPads.data()) DrawController(category.items);
+      if (category.items.data() == menu::kPads.data()) lit_ = nullptr;
       for (const menu::Item& item : category.items) {
         if (item.setting && !menu::Find(item.setting)) continue;
         ImGui::PushID(item.label);
@@ -160,6 +162,7 @@ class RecompMenu final : public rex::ui::DialogBase {
       }
       ImGui::PopID();
     }
+    lit_shown_ = lit_;
     ImGui::Spacing();
     ImGui::Separator();
     if (ImGui::Button("Close")) close_ = true;
@@ -167,6 +170,103 @@ class RecompMenu final : public rex::ui::DialogBase {
       ImGui::SameLine();
       ImGui::TextDisabled("%s", status_.c_str());
     }
+  }
+
+  // The controller with the action of each button, like the launcher's Controller buttons page. The
+  // button of the row under the mouse or the focus is lit. A press on a label changes its action.
+  void DrawController(std::span<const menu::Item> items) {
+    namespace keys = fromdust_keys;
+    struct Spot {
+      const char* name;  // as in kControls
+      float x, y;        // on the picture, 0 to 1
+      bool left;         // side of its label
+      int row;
+      float w, h;        // half size; h 0 = round
+    };
+    static constexpr Spot kSpots[] = {
+        {"lt", 0.24f, 0.07f, true, 0, 26, 9},          {"rt", 0.76f, 0.07f, false, 0, 26, 9},
+        {"lb", 0.24f, 0.19f, true, 1, 32, 7},          {"rb", 0.76f, 0.19f, false, 1, 32, 7},
+        {"back", 0.43f, 0.38f, true, 2, 8, 0},         {"start", 0.57f, 0.38f, false, 2, 8, 0},
+        {"ls", 0.25f, 0.41f, true, 3, 19, 0},          {"y", 0.75f, 0.32f, false, 3, 10, 0},
+        {"dpad_up", 0.38f, 0.55f, true, 4, 7, 8},      {"x", 0.68f, 0.43f, false, 4, 10, 0},
+        {"dpad_left", 0.32f, 0.64f, true, 5, 8, 7},    {"b", 0.82f, 0.43f, false, 5, 10, 0},
+        {"dpad_right", 0.44f, 0.64f, true, 6, 8, 7},   {"a", 0.75f, 0.54f, false, 6, 10, 0},
+        {"dpad_down", 0.38f, 0.73f, true, 7, 7, 8},    {"rs", 0.62f, 0.64f, false, 7, 19, 0},
+    };
+    const keys::Layout layout = keys::ReadLayout([](const char* name) { return menu::SettingText(name); });
+    ImDrawList& draw = *ImGui::GetWindowDrawList();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x, row = ImGui::GetFrameHeight() + 3, height = row * 8;
+    const float side = std::min(190.0f, width * 0.32f);  // room for the labels
+    const ImVec2 pic(at.x + side, at.y), size(width - side * 2, height);
+    const auto point = [&](float x, float y) { return ImVec2(pic.x + size.x * x, pic.y + size.y * y); };
+    const ImU32 body = ImGui::GetColorU32(ImVec4(0.15f, 0.20f, 0.32f, 1)), edge = ImGui::GetColorU32(ImVec4(0.89f, 0.85f, 0.75f, 0.45f));
+    const ImU32 plain = ImGui::GetColorU32(ImVec4(0.27f, 0.34f, 0.50f, 1)), lit = ImGui::GetColorU32(ImGuiCol_CheckMark);
+    const ImU32 line = ImGui::GetColorU32(ImVec4(0.89f, 0.85f, 0.75f, 0.22f));
+
+    // Body: two grips and the middle, as one outline.
+    static constexpr float kBody[][2] = {{0.18f, 0.22f}, {0.50f, 0.27f}, {0.82f, 0.22f}, {0.93f, 0.40f}, {0.99f, 0.78f},
+                                         {0.95f, 0.98f}, {0.87f, 0.98f}, {0.74f, 0.80f}, {0.50f, 0.82f}, {0.26f, 0.80f},
+                                         {0.13f, 0.98f}, {0.05f, 0.98f}, {0.01f, 0.78f}, {0.07f, 0.40f}};
+    constexpr int kCorners = int(std::size(kBody));
+    for (int i = 0; i < kCorners; ++i) {
+      const auto corner = [&](int k) { return point(kBody[(k + kCorners) % kCorners][0], kBody[(k + kCorners) % kCorners][1]); };
+      const auto middle = [&](int k) { const ImVec2 a = corner(k), b = corner(k + 1); return ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2); };
+      if (i == 0) draw.PathLineTo(middle(-1));
+      draw.PathBezierQuadraticCurveTo(corner(i), middle(i), 10);
+    }
+    const ImVector<ImVec2> outline = draw._Path;
+    draw.PathFillConcave(body);
+    draw.AddPolyline(outline.Data, outline.Size, edge, ImDrawFlags_Closed, 1.5f);
+
+    for (const Spot& spot : kSpots) {
+      size_t button = 0;
+      while (std::string_view(keys::kControls[button].name ? keys::kControls[button].name : "") != spot.name) ++button;
+      std::string actions;
+      const menu::Item* first = nullptr;
+      bool on = lit_shown_ && layout[menu::Action(*lit_shown_)] == button;
+      for (const menu::Item& item : items) {
+        if (item.kind != menu::kPad || layout[menu::Action(item)] != button) continue;
+        if (!first) first = &item;
+        actions += (actions.empty() ? "" : ", ") + std::string(menu::Capturing(item) ? "press a button..." : item.label);
+        if (menu::Capturing(item)) on = true;
+      }
+      // Label.
+      ImGui::SetCursorScreenPos(ImVec2(spot.left ? at.x : at.x + width - side, at.y + row * spot.row));
+      const std::string label = actions.empty() ? "(nothing)" : actions;
+      ImGui::PushID(spot.name);
+      ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(spot.left ? 1.0f : 0.0f, 0.5f));
+      if (!first) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+      if (ImGui::Button(label.c_str(), ImVec2(side - 6, 0)) && first && !menu::Capturing())
+        menu::SetSetting("fromdust.capture", menu::CaptureName(*first));
+      if (!first) ImGui::PopStyleColor();
+      ImGui::PopStyleVar();
+      const bool pointed = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+      if (pointed && ImGui::CalcTextSize(label.c_str()).x > side - 6 - ImGui::GetStyle().FramePadding.x * 2)
+        ImGui::SetTooltip("%s: %s", keys::kControls[button].button, label.c_str());
+      ImGui::PopID();
+      on = on || pointed;
+      // Line from the label, then the button.
+      const ImVec2 c = point(spot.x, spot.y);
+      const ImVec2 from(spot.left ? pic.x - 4 : pic.x + size.x + 4, at.y + row * spot.row + ImGui::GetFrameHeight() / 2);
+      draw.AddLine(from, c, on ? lit : line, on ? 2.0f : 1.0f);
+      const ImU32 fill = on ? lit : plain;
+      if (spot.h > 0) {
+        draw.AddRectFilled(ImVec2(c.x - spot.w, c.y - spot.h), ImVec2(c.x + spot.w, c.y + spot.h), fill, 4);
+        draw.AddRect(ImVec2(c.x - spot.w, c.y - spot.h), ImVec2(c.x + spot.w, c.y + spot.h), edge, 4);
+      } else {
+        draw.AddCircleFilled(c, spot.w, fill);
+        draw.AddCircle(c, spot.w, edge);
+      }
+      const std::string_view name = spot.name;
+      const std::string text = name.starts_with("dpad") || name == "back" || name == "start" ? "" : keys::kControls[button].button;
+      const std::string shown = name == "ls" ? "LS" : name == "rs" ? "RS" : text;
+      const ImVec2 extent = ImGui::CalcTextSize(shown.c_str());
+      draw.AddText(ImVec2(c.x - extent.x / 2, c.y - extent.y / 2),
+                   on ? ImGui::GetColorU32(ImVec4(0.05f, 0.07f, 0.12f, 1)) : ImGui::GetColorU32(ImGuiCol_Text), shown.c_str());
+    }
+    ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + height + 6));
+    ImGui::TextDisabled("Choose an action, then press the new button. Two actions swap when it was taken.");
   }
 
   void Changed(const menu::Item& item, bool changed) {
@@ -205,6 +305,8 @@ class RecompMenu final : public rex::ui::DialogBase {
             !menu::Capturing())
           menu::SetSetting("fromdust.capture", menu::CaptureName(item));
         if (waiting) ImGui::PopStyleColor();
+        if (item.kind == menu::kPad && (waiting || ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)))
+          lit_ = &item;
         break;
       }
       case menu::kChoice: {
@@ -320,6 +422,8 @@ class RecompMenu final : public rex::ui::DialogBase {
   int64_t shown_ = 0;
   int64_t captured_ = -1000;
   const menu::Item* sure_ = nullptr;  // a command pressed once
+  const menu::Item* lit_ = nullptr;        // the controller row under the mouse or the focus
+  const menu::Item* lit_shown_ = nullptr;  // the one of the frame before: the picture is above the rows
   bool dirty_ = false;
   std::string status_;
   ImGuiConfigFlags saved_flags_ = 0;

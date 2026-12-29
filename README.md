@@ -82,6 +82,8 @@ Achievements and settings are shared by all slots.
 
 Recomp Settings > **Keyboard** or **Controller**: press A on an action, then press the new key, mouse button
 or controller button. If another action had it, the two swap. Holding Esc, or waiting 8 seconds, cancels.
+The launcher (Options, Controls, **Controller buttons**) and F1 (**Controller**) show the same layout as a
+picture of the controller. In the launcher two actions may also share a button: it then does both.
 "Reset all" at the end of the page brings the defaults back. The sticks cannot be remapped, nor the mouse
 wheel; the game's own button pictures always show the original buttons.
 
@@ -141,7 +143,7 @@ Put these on the command line (`--fromdust.fps=120`) or in `FromDust.ini` under 
 | `fromdust.speakers` | `auto` | `auto` (5.1 when the device has it) or `stereo` (after a restart). |
 | `fromdust.subwoofer_bass` | `1` | Bass sent to the subwoofer, 0 (original) to 2. |
 | `apu.center` / `apu.surround` | `1` | Level of the center and the rear speakers, 0 to 2. |
-| `fromdust.pad_buttons` | empty | Controller remap, such as `a=b,b=a`; set by the menu. |
+| `fromdust.pad_a` ... `pad_dpad_right` | itself | The button that acts as this one: `a b x y lb rb lt rt back start ls rs dpad_up dpad_down dpad_left dpad_right`. An older `pad_buttons` is taken over. |
 | `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
 | `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |

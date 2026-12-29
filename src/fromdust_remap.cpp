@@ -6,7 +6,7 @@
 //
 // Keys are the SDK's hid.keybind_* settings. Controller buttons are remapped in SDL's mapping of the
 // controller, under the SDK's input driver, so the keyboard (which the SDK merges with the pad) keeps
-// its own layout. fromdust.pad_buttons holds the remap.
+// its own layout. The fromdust.pad_* settings say which button each action is on.
 //
 // FROMDUST_TEST_PAD=<file> adds a virtual controller; the file lists the buttons it holds (tests).
 #define _CRT_SECURE_NO_WARNINGS
@@ -35,6 +35,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace fromdust_keys;
@@ -73,28 +74,17 @@ void BindKey(const std::string& setting, const std::string& key) {
 
 // --- Controller
 
-const Control* PadControl(std::string_view pad) {
-  for (const Control& control : kControls)
-    if (control.pad && pad == control.pad) return &control;
-  return nullptr;
+size_t PadIndex(std::string_view pad) {
+  for (size_t i = 0; i < kCount; ++i)
+    if (kControls[i].pad && pad == kControls[i].pad) return i;
+  return kCount;
 }
 
-void BindPad(const std::string& pad, const std::string& physical) {
-  const std::string map = Get("fromdust.pad_buttons"), old = Physical(map, pad);
-  std::string next;
-  for (const Control& control : kControls) {
-    if (!control.pad) continue;
-    std::string now = Physical(map, control.pad);
-    if (pad == control.pad) now = physical;
-    else if (now == physical) now = old;
-    if (now != control.pad) next += (next.empty() ? "" : ",") + std::string(control.pad) + "=" + now;
-  }
-  Set("fromdust.pad_buttons", next);
-}
+Layout Wanted() { return ReadLayout(Get); }
+const Layout kOriginal = ReadLayout([](const char*) { return std::string(); });
 
-// SDL's mapping is "guid,name,a:b0,b:b1,lefttrigger:a4,...": each button gets the source of the one that
-// acts as it.
-std::string Remapped(const std::string& original, const std::string& map) {
+// SDL's mapping is "guid,name,a:b0,b:b1,lefttrigger:a4,...": each action gets the source of its button.
+std::string Remapped(const std::string& original, const Layout& layout) {
   std::map<std::string, std::string, std::less<>> sources;
   std::vector<std::string> items;
   ForEach(original, [&](std::string_view item) {
@@ -104,28 +94,94 @@ std::string Remapped(const std::string& original, const std::string& map) {
   std::string text;
   for (size_t i = 0; i < items.size(); ++i) {
     const size_t at = items[i].find(':');
-    const std::string name = items[i].substr(0, at);
-    if (i >= 2 && at != std::string::npos && PadControl(name)) continue;  // written below
+    if (i >= 2 && at != std::string::npos && PadIndex(items[i].substr(0, at)) < kCount) continue;  // written below
     text += items[i] + ",";
   }
-  for (const Control& control : kControls) {
-    if (!control.pad) continue;
-    const auto source = sources.find(Physical(map, control.pad));
-    if (source != sources.end()) text += std::string(control.pad) + ":" + source->second + ",";
+  for (size_t i = 0; i < kCount; ++i) {
+    if (!kControls[i].pad) continue;
+    const auto source = sources.find(kControls[layout[i]].pad);
+    if (source != sources.end()) text += std::string(kControls[i].pad) + ":" + source->second + ",";
   }
   return text;
 }
 
+struct PadButton {
+  const char* pad;
+  SDL_GamepadButton button;
+};
+constexpr PadButton kButtons[] = {
+    {"a", SDL_GAMEPAD_BUTTON_SOUTH},          {"b", SDL_GAMEPAD_BUTTON_EAST},
+    {"x", SDL_GAMEPAD_BUTTON_WEST},           {"y", SDL_GAMEPAD_BUTTON_NORTH},
+    {"leftshoulder", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {"rightshoulder", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
+    {"dpup", SDL_GAMEPAD_BUTTON_DPAD_UP},     {"dpdown", SDL_GAMEPAD_BUTTON_DPAD_DOWN},
+    {"dpleft", SDL_GAMEPAD_BUTTON_DPAD_LEFT}, {"dpright", SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
+    {"start", SDL_GAMEPAD_BUTTON_START},      {"back", SDL_GAMEPAD_BUTTON_BACK},
+    {"leftstick", SDL_GAMEPAD_BUTTON_LEFT_STICK}, {"rightstick", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
+};
+constexpr int kTriggerOn = 16000;
+
+// Several actions on one button: SDL sends the events of the first of them only (in the order of the
+// mapping, that is of kControls), so the others get theirs from here.
+Layout g_layout = kOriginal;
+
+bool SDLCALL ShareButton(void*, SDL_Event* event) {
+  static std::map<std::pair<SDL_JoystickID, size_t>, bool> down;
+  size_t from = kCount;
+  int value = 0;
+  if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+    for (const PadButton& button : kButtons)
+      if (button.button == event->gbutton.button) from = PadIndex(button.pad);
+    value = event->gbutton.down ? SDL_JOYSTICK_AXIS_MAX : 0;
+  } else if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+    if (event->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) from = PadIndex("lefttrigger");
+    if (event->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) from = PadIndex("righttrigger");
+    value = event->gaxis.value;
+  }
+  if (from == kCount) return true;
+  for (size_t i = 0; i < from; ++i)
+    if (kControls[i].pad && g_layout[i] == g_layout[from]) return true;  // not the first: one of ours
+  const SDL_JoystickID which = event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION ? event->gaxis.which : event->gbutton.which;
+  for (size_t i = from + 1; i < kCount; ++i) {
+    if (!kControls[i].pad || g_layout[i] != g_layout[from]) continue;
+    SDL_Event copy{};
+    const std::string_view pad = kControls[i].pad;
+    if (pad == "lefttrigger" || pad == "righttrigger") {
+      copy.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+      copy.gaxis.which = which;
+      copy.gaxis.axis = pad == "lefttrigger" ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+      copy.gaxis.value = Sint16(value);
+    } else {
+      bool& was = down[{which, i}];
+      const bool now = value > kTriggerOn;
+      if (was == now) continue;
+      was = now;
+      copy.type = now ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+      copy.gbutton.which = which;
+      copy.gbutton.down = now;
+      for (const PadButton& button : kButtons)
+        if (pad == button.pad) copy.gbutton.button = Uint8(button.button);
+    }
+    SDL_PushEvent(&copy);
+  }
+  return true;
+}
+
+bool CapturingPad();
+
 void ApplyPads() {
   static std::map<std::string, std::string> originals;  // by controller model
-  static std::map<SDL_JoystickID, std::string> applied;
+  static std::map<SDL_JoystickID, Layout> applied;
   if (!SDL_WasInit(SDL_INIT_GAMEPAD)) return;
-  const std::string map = Get("fromdust.pad_buttons");
+  static const bool watching = SDL_AddEventWatch(ShareButton, nullptr);
+  (void)watching;
+  // A capture wants the buttons as they are on the controller, also those without an action.
+  const Layout layout = CapturingPad() ? kOriginal : Wanted();
+  g_layout = layout;
   int count = 0;
   SDL_JoystickID* ids = SDL_GetGamepads(&count);
   for (int i = 0; ids && i < count; ++i) {
     const auto done = applied.find(ids[i]);
-    if (done != applied.end() ? done->second == map : map.empty()) continue;
+    if ((done != applied.end() ? done->second : kOriginal) == layout) continue;
     char guid[33];
     SDL_GUIDToString(SDL_GetGamepadGUIDForID(ids[i]), guid, sizeof(guid));
     if (!originals.contains(guid)) {
@@ -134,46 +190,42 @@ void ApplyPads() {
       originals[guid] = mapping;
       SDL_free(mapping);
     }
-    if (!SDL_SetGamepadMapping(ids[i], Remapped(originals[guid], map).c_str()))
+    if (!SDL_SetGamepadMapping(ids[i], Remapped(originals[guid], layout).c_str()))
       std::fprintf(stderr, "controller remap: %s\n", SDL_GetError());
-    applied[ids[i]] = map;
+    applied[ids[i]] = layout;
   }
   SDL_free(ids);
 }
 
-// The buttons held on the controllers, by their own names (before the remap), as kControls bits.
+// The buttons held on the controllers, as kControls bits. Only right during a capture (ApplyPads).
 uint32_t HeldPad() {
-  static constexpr struct {
-    const char* name;
-    SDL_GamepadButton button;
-  } kButtons[] = {
-      {"a", SDL_GAMEPAD_BUTTON_SOUTH},          {"b", SDL_GAMEPAD_BUTTON_EAST},
-      {"x", SDL_GAMEPAD_BUTTON_WEST},           {"y", SDL_GAMEPAD_BUTTON_NORTH},
-      {"leftshoulder", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {"rightshoulder", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
-      {"dpup", SDL_GAMEPAD_BUTTON_DPAD_UP},     {"dpdown", SDL_GAMEPAD_BUTTON_DPAD_DOWN},
-      {"dpleft", SDL_GAMEPAD_BUTTON_DPAD_LEFT}, {"dpright", SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
-      {"start", SDL_GAMEPAD_BUTTON_START},      {"back", SDL_GAMEPAD_BUTTON_BACK},
-      {"leftstick", SDL_GAMEPAD_BUTTON_LEFT_STICK}, {"rightstick", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
-  };
   uint32_t held = 0;
-  const std::string map = Get("fromdust.pad_buttons");
-  const auto add = [&](std::string_view pad) {
-    const std::string physical = Physical(map, pad);
-    for (size_t i = 0; i < std::size(kControls); ++i)
-      if (kControls[i].pad && physical == kControls[i].pad) held |= 1u << i;
-  };
   int count = 0;
   SDL_JoystickID* ids = SDL_GetGamepads(&count);
   for (int i = 0; ids && i < count; ++i) {
     SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]);  // opened by the SDK's driver
     if (!pad) continue;
-    for (const auto& button : kButtons)
-      if (SDL_GetGamepadButton(pad, button.button)) add(button.name);
-    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000) add("lefttrigger");
-    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000) add("righttrigger");
+    for (const PadButton& button : kButtons)
+      if (SDL_GetGamepadButton(pad, button.button)) held |= 1u << PadIndex(button.pad);
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerOn) held |= 1u << PadIndex("lefttrigger");
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerOn) held |= 1u << PadIndex("righttrigger");
   }
   SDL_free(ids);
   return held;
+}
+
+// "a=b,b=a" of versions before the launcher: the action of A is on B.
+void TakeOverOldRemap() {
+  const std::string old = Get("fromdust.pad_buttons");
+  if (old.empty()) return;
+  ForEach(old, [&](std::string_view pair) {
+    const size_t at = pair.find('=');
+    if (at == std::string_view::npos) return;
+    const size_t action = PadIndex(pair.substr(0, at)), button = PadIndex(pair.substr(at + 1));
+    if (action < kCount && button < kCount) Set(kControls[action].setting, kControls[button].name);
+  });
+  Set("fromdust.pad_buttons", "");
+  (void)rex::app::SaveSettings();
 }
 
 // --- Capture
@@ -187,6 +239,8 @@ struct Capture {
   Clock::time_point started;
 };
 std::optional<Capture> g_capture;
+
+bool CapturingPad() { return g_capture && g_capture->target.starts_with("pad:"); }
 
 void Finish() {
   g_capture.reset();
@@ -240,7 +294,7 @@ void StepPad() {
   if (capture.pressed) {
     if (now & capture.pressed) return;
     for (size_t i = 0; i < std::size(kControls); ++i)
-      if (capture.pressed == 1u << i) BindPad(capture.target.substr(4), kControls[i].pad);
+      if (capture.pressed == 1u << i) BindFromdustPad(PadIndex(capture.target.substr(4)), i);
     return Finish();
   }
   const uint32_t fresh = now & ~capture.held;
@@ -278,6 +332,8 @@ void TestPad() {
 }
 
 void Step() {
+  static const bool taken_over = (TakeOverOldRemap(), true);
+  (void)taken_over;
   TestPad();
   ApplyPads();
   rex::hid::IInputSystem* input = REX_INPUT();
@@ -293,6 +349,14 @@ void Step() {
 }
 
 }  // namespace
+
+void BindFromdustPad(size_t action, size_t button) {
+  const Layout layout = Wanted();
+  if (action >= kCount || button >= kCount || layout[action] == button) return;
+  for (size_t i = 0; i < kCount; ++i)
+    if (i != action && kControls[i].pad && layout[i] == button) Set(kControls[i].setting, kControls[layout[action]].name);
+  Set(kControls[action].setting, kControls[button].name);
+}
 
 void TickFromdustRemap() {
   static std::atomic<bool> queued{false};

@@ -246,6 +246,23 @@ int main(int argc, char** argv) {
                 SendInput(1, &motion, sizeof(motion));
                 std::this_thread::sleep_for(std::chrono::milliseconds(15));
             }
+        } else if (command == "wheel") {  // wheel <ticks, negative = down>, over the middle of the window
+            focusWindow(window);
+            RECT client{};
+            GetClientRect(window, &client);
+            POINT to{client.right / 2, client.bottom / 2};
+            ClientToScreen(window, &to);
+            SetCursorPos(to.x, to.y);
+            sleepSeconds(0.1);
+            const int ticks = std::atoi(argument.c_str());
+            for (int i = 0; i < std::abs(ticks) && GetForegroundWindow() == window; ++i) {
+                INPUT turn{};
+                turn.type = INPUT_MOUSE;
+                turn.mi.dwFlags = MOUSEEVENTF_WHEEL;
+                turn.mi.mouseData = DWORD(ticks > 0 ? WHEEL_DELTA : -WHEEL_DELTA);
+                SendInput(1, &turn, sizeof(INPUT));
+                sleepSeconds(0.05);
+            }
         } else if (command == "click") {
             double fx = std::atof(argument.c_str()), fy = 0.5;
             words >> fy;
@@ -261,7 +278,9 @@ int main(int argc, char** argv) {
             clicks[0].type = clicks[1].type = INPUT_MOUSE;
             clicks[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
             clicks[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-            SendInput(2, clicks, sizeof(INPUT));
+            SendInput(1, &clicks[0], sizeof(INPUT));
+            sleepSeconds(0.08);
+            SendInput(1, &clicks[1], sizeof(INPUT));
         } else if (command == "move") {
             // move FX FY: pointer to a fraction of the client area, in a few steps (motion events).
             double fx = std::atof(argument.c_str()), fy = 0.5;

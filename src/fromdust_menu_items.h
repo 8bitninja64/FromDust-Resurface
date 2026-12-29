@@ -169,7 +169,8 @@ inline void ResetKeys() {
   (void)rex::app::SaveSettings();
 }
 inline void ResetPad() {
-  SetSetting("fromdust.pad_buttons", "");
+  for (const fromdust_keys::Control& control : fromdust_keys::kControls)
+    if (control.pad) SetSetting(control.setting, control.name);
   (void)rex::app::SaveSettings();
 }
 inline std::string NoText() { return ""; }
@@ -334,7 +335,7 @@ inline constexpr auto kPads = [] {
   std::array<Item, kPadCount + 1> items{};
   size_t i = 0;
   for (const auto& control : fromdust_keys::kControls)
-    if (control.pad) items[i++] = {.label = control.action, .kind = kPad, .pad = control.pad};
+    if (control.pad) items[i++] = {.label = control.action, .kind = kPad, .setting = control.setting, .pad = control.pad};
   items[i] = {.label = "Reset all buttons", .kind = kCommand, .text = NoText, .run = ResetPad};
   return items;
 }();
@@ -362,13 +363,17 @@ inline std::string KeyName(std::string_view key) {
     if (key == name[0]) return name[1];
   return std::string(key);
 }
+// Index in kControls of a controller item's action.
+inline size_t Action(const Item& item) {
+  for (size_t i = 0; i < fromdust_keys::kCount; ++i)
+    if (item.pad && fromdust_keys::kControls[i].pad && std::string_view(item.pad) == fromdust_keys::kControls[i].pad) return i;
+  return 0;
+}
 inline std::string ControlText(const Item& item) {
   std::string text;
   if (item.kind == kPad) {
-    const std::string button = fromdust_keys::Physical(SettingText("fromdust.pad_buttons"), item.pad);
-    for (const auto& control : fromdust_keys::kControls)
-      if (control.pad && button == control.pad) text = control.button;
-    return text;
+    const auto layout = fromdust_keys::ReadLayout([](const char* name) { return SettingText(name); });
+    return fromdust_keys::kControls[layout[Action(item)]].button;
   }
   fromdust_keys::ForEach(Text(item), [&](std::string_view key) { text += (text.empty() ? "" : ", ") + KeyName(key); });
   return text.empty() ? "none" : text;
