@@ -1710,6 +1710,17 @@
           "log": "",
           "limits": "One option each way, not all 37",
           "by": "claude"
+        },
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "6540c83",
+          "how": "Test controller: Absorb to RB in F1, then the launcher; reset and Pause to A in the launcher, then the game; Absorb to X in Recomp Settings",
+          "result": "Launcher, F1 and Recomp Settings showed the same layout; A alone passed the START screen only while Pause shared it; so did RT",
+          "log": "",
+          "limits": "Virtual controller only; no real one",
+          "by": "claude"
         }
       ]
     },
