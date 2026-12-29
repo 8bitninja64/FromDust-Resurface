@@ -696,7 +696,7 @@ label = "Instant pickup"
 help = "The Breath picks up matter at once."
 default = "off"
 choices = [
-  { id = "off", label = "Off", set = { "fromdust/instant_pickup" = "false", "fromdust/unlock_all_levels" = "false" } },
+  { id = "off", label = "Off", set = { "fromdust/instant_pickup" = "false" } },
   { id = "on", label = "On", set = { "fromdust/instant_pickup" = "true" } },
 ]
 

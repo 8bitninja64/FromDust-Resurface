@@ -28,12 +28,12 @@ foreach ($name in "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_
   Copy-Item -LiteralPath "$($redist.FullName)/$name" $Out
 }
 & "$PSScriptRoot/setup_files.ps1" -Folder $Out -Sdk $sdk
-Copy-Item -LiteralPath "recomp-hub.toml", "README.md" $Out
+Copy-Item -LiteralPath "README.md" $Out
 
-# The launcher: an unmodified Recomp Hub release.
+# The launcher's licences (setup_files.ps1 has put the launcher itself there).
 $hub = [IO.Compression.ZipFile]::OpenRead((& "$PSScriptRoot/fetch.ps1" launcher))
 try {
-  foreach ($pair in ("recomp-hub.exe", "launcher.exe"), ("LICENSE", "LICENSE-launcher.txt"), ("THIRD_PARTY_NOTICES.txt", "THIRD_PARTY_NOTICES.txt")) {
+  foreach ($pair in ("LICENSE", "LICENSE-launcher.txt"), ("THIRD_PARTY_NOTICES.txt", "THIRD_PARTY_NOTICES.txt")) {
     $entry = $hub.Entries | Where-Object { $_.FullName -match "^[^/]+/$([regex]::Escape($pair[0]))$" }
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path (Resolve-Path $Out) $pair[1]))
   }

@@ -22,6 +22,7 @@ in `tools/fetch.ps1`. Everything about this game is in `recomp-hub.toml`. Do not
   is the SDK's TOML: words are in single quotes, decimals written as the game does. A new menu item in
   `src/fromdust_menu_items.h` needs its row in the manifest. Keys and buttons are only in the game.
   An old `fromdust.toml` is copied on the first start.
+  The launcher starts a new file with `;` comments, which TOML does not know: the program turns them into `#`.
 - **Background**: `src/fromdust_launcher_art.cpp` takes a picture of the title screen the first time it is up
   (the text is left out for a moment) and saves it as `user/launcher/background.jpg`. No picture of the game ships.
 - **Return**: `src/fromdust_launcher.cpp`. A waiting launcher gets the file named in `RECOMP_HUB_RETURN`; otherwise
@@ -50,6 +51,9 @@ Everything happens in `user/code/work`, which is deleted at the end:
    them makes the modules again.
 
 Cancelled or failed: the next run goes on with what was compiled.
+
+After any update the launcher asks for the setup again, because it also checks the program itself. That takes a
+second when the modules still fit.
 
 ## The boundary (`src/fromdust_links.h`)
 

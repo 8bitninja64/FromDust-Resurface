@@ -260,6 +260,18 @@ void RememberGame(const fs::path& game) {
   Write(fromdust_code::DataFolder() / "game.txt", Utf8(game) + "\n");
 }
 
+namespace {
+// Windows or a virus scanner can hold zig.exe for a moment after its last run.
+void RemoveWork(const fs::path& work) {
+  for (int i = 0; i < 20; ++i) {
+    std::error_code ec;
+    fs::remove_all(work, ec);
+    if (!ec) return;
+    Sleep(250);
+  }
+}
+}  // namespace
+
 int Prepare(const fs::path& chosen) {
   Progress(0, "Looking at your copy");
   const fs::path game = FindGame(chosen);
@@ -267,6 +279,7 @@ int Prepare(const fs::path& chosen) {
     return WrongInput("From Dust for Xbox 360 was not found there. Choose the folder that holds the game's package.");
   if (fromdust_code::Ready()) {
     RememberGame(game);
+    RemoveWork(fromdust_code::CodeFolder() / "work");
     Progress(1, "The game code is ready");
     return 0;
   }
@@ -432,7 +445,7 @@ int Prepare(const fs::path& chosen) {
   if (!Write(code / "ready.txt", id + "\n")) return Fail("cannot write to " + Utf8(code));
   RememberGame(game);
   Progress(0.99, "Cleaning up");
-  fs::remove_all(work, ec);
+  RemoveWork(work);
   Progress(1, "The game code is ready");
   return 0;
 }
