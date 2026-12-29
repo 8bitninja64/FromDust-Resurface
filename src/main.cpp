@@ -16,25 +16,33 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <numeric>
 #include <utility>
 #include <stop_token>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <commdlg.h>
 #endif
 
+#include "fromdust_code.h"
 #include "fromdust_keys.h"
+#include "fromdust_launcher.h"
+#include "fromdust_launcher_art.h"
 #include "fromdust_menu.h"
 #include "fromdust_remap.h"
 #include "fromdust_saves.h"
 #include "fromdust_settings.h"
-#include "generated/default/fromdust_init.h"
+#include "fromdust_setup.h"
 
 namespace {
 
@@ -132,6 +140,17 @@ void UpdateAspect(std::string& presented) {
   }
 }
 
+void* FindWindowHandle() {
+  int count = 0;
+  void* handle = nullptr;
+  if (SDL_Window** windows = SDL_GetWindows(&count)) {
+    if (count > 0)
+      handle = SDL_GetPointerProperty(SDL_GetWindowProperties(windows[0]), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    SDL_free(windows);
+  }
+  return handle;
+}
+
 void ControlClock(std::stop_token stop) {
   const FromdustSettings& settings = GetFromdustSettings();
   const auto start = std::chrono::steady_clock::now();
@@ -191,42 +210,34 @@ void ControlClock(std::stop_token stop) {
   if (applied != 1.0) rex::Clock::SetGuestTimeScalar(1.0);
 }
 
-#if FROMDUST_SIM_AVX2
-// The terrain/water simulator DLLs are built with AVX2 (CMakeLists.txt, FROMDUST_SIM_AVX2). They
+// The terrain/water simulator modules are built with AVX2 (src/fromdust_code.cpp). They
 // load after this check, so a CPU without AVX2 gets a clear message instead of a crash.
-void RequireAvx2() {
-#ifdef _WIN32
+bool HasAvx2() {
 #ifndef PF_AVX2_INSTRUCTIONS_AVAILABLE
 #define PF_AVX2_INSTRUCTIONS_AVAILABLE 40
 #endif
   // Checks the CPU and that the OS saves the AVX state (clang-cl has no __builtin_cpu_supports).
-  if (IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)) return;
-#else
-  if (__builtin_cpu_supports("avx2")) return;
-#endif
-  const char* message =
-      "From Dust needs a CPU with AVX2 (Intel Haswell 2013, AMD Excavator 2015 or newer).\n"
-      "Build with -DFROMDUST_SIM_AVX2=OFF for older CPUs.";
-#ifdef _WIN32
-  MessageBoxA(nullptr, message, "From Dust", MB_OK | MB_ICONERROR);
-#else
-  std::fprintf(stderr, "%s\n", message);
-#endif
-  std::exit(1);
+  return IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE);
 }
-#endif
+constexpr const char* kNeedsAvx2 = "From Dust needs a CPU with AVX2 (Intel Haswell 2013, AMD Excavator 2015 or newer).";
 
 }  // namespace
 
 class FromdustApp : public rex::app::TitleApp {
  public:
-  FromdustApp() : TitleApp("fromdust", GetRecompiledModule()) {}
+  FromdustApp(rex::kernel::RecompiledModule& code, const std::filesystem::path& game)
+      : TitleApp("fromdust", code), game_(game) {}
 
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
-#if FROMDUST_SIM_AVX2
-    RequireAvx2();
-#endif
     REX_TRY_VOID(settings.Register(GetFromdustSettings()));
+    // One settings file for the menus and the launcher, which edits files called .ini
+    // (docs/LAUNCHER.md). It is the SDK's TOML all the same.
+    REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "app.config_file", "{app.root}/FromDust.ini"));
+    REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "ui.title", "From Dust " FROMDUST_VERSION));
+    if (!game_.empty()) {
+      const std::u8string game = game_.generic_u8string();
+      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "title.game_root", std::string(game.begin(), game.end())));
+    }
     // The player's package is the full game: with the default mask 0 the title runs as its
     // trial ("Unlock full game" in the main menu). Title layer: the config file and the
     // command line can still change it.
@@ -274,6 +285,7 @@ class FromdustApp : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     StartFromdustSaves();
     if (!clock_control_.joinable()) clock_control_ = std::jthread(ControlClock);
+    if (!launcher_art_.joinable()) launcher_art_ = std::jthread(MakeLauncherPicture, FindWindowHandle);
     if (const char* path = std::getenv("FROMDUST_FPS_LOG"); path && *path && !fps_log_.joinable())
       fps_log_ = std::jthread(LogFrameRate, std::string(path));
     if (const char* path = std::getenv("FROMDUST_FPS_FILE"); path && *path && g_registry && !fps_file_.joinable())
@@ -302,11 +314,147 @@ class FromdustApp : public rex::app::TitleApp {
   }
 
  private:
+  std::filesystem::path game_;
   rex::ScopeGuard fps_binding_;
   rex::ScopeGuard speakers_binding_;
   std::jthread fps_log_;
   std::jthread fps_file_;
   std::jthread clock_control_;
+  std::jthread launcher_art_;
 };
 
-REX_TITLE_APP(FromdustApp)
+namespace {
+
+namespace fs = std::filesystem;
+
+int ShowError(const std::string& message) {
+  std::fprintf(stderr, "%s\n", message.c_str());
+  MessageBoxA(nullptr, message.c_str(), "From Dust", MB_OK | MB_ICONERROR);
+  return 1;
+}
+
+// Output for a start by hand: the launcher and the tests give this program pipes of their own.
+void OpenConsole(bool new_window) {
+  if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_UNKNOWN) return;
+  if (!AttachConsole(ATTACH_PARENT_PROCESS) && !(new_window && AllocConsole())) return;
+  FILE* file = nullptr;
+  (void)freopen_s(&file, "CONOUT$", "w", stdout);
+  (void)freopen_s(&file, "CONOUT$", "w", stderr);
+}
+
+fs::path PathArgument(const rex::CLIArgList& args, const char* name) {
+  const auto value = args.Get(name);
+  return value ? fs::path(std::u8string(value->begin(), value->end())) : fs::path();
+}
+
+// Without the launcher: which file is the game?
+fs::path AskForGame() {
+  std::wstring path(32768, L'\0');
+  OPENFILENAMEW ask{sizeof(ask)};
+  ask.lpstrFilter = L"All files\0*.*\0";
+  ask.lpstrFile = path.data();
+  ask.nMaxFile = DWORD(path.size());
+  ask.lpstrTitle = L"Choose your copy of From Dust (the Xbox 360 package)";
+  ask.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+  if (!GetOpenFileNameW(&ask)) return {};
+  path.resize(wcslen(path.c_str()));
+  return path;
+}
+
+// Settings of versions before the launcher are taken over. A file that the launcher made starts with
+// INI comments (;), and the SDK ignores the whole file for them: they become TOML ones (#).
+void PrepareSettingsFile() {
+  const fs::path folder = fromdust_code::GameFolder(), path = folder / "FromDust.ini";
+  std::error_code ec;
+  if (!fs::exists(path, ec)) {
+    fs::copy_file(folder / "fromdust.toml", path, ec);
+    return;
+  }
+  std::string text;
+  {
+    std::ifstream file(path, std::ios::binary);
+    text.assign(std::istreambuf_iterator<char>(file), {});
+  }
+  bool changed = false;
+  for (size_t line = 0; line < text.size();) {
+    const size_t first = text.find_first_not_of(" \t", line);
+    if (first != std::string::npos && text[first] == ';') {
+      text[first] = '#';
+      changed = true;
+    }
+    line = text.find('\n', line);
+    if (line == std::string::npos) break;
+    ++line;
+  }
+  if (!changed) return;
+  const fs::path next = folder / "FromDust.ini.new";
+  std::ofstream file(next, std::ios::binary | std::ios::trunc);
+  file << text;
+  file.close();
+  if (file) fs::rename(next, path, ec);
+}
+
+// FromDust.exe [--game=<package or folder>] [settings]   plays; opens the launcher when started bare
+// FromDust.exe --prepare --game=<...>                    makes the game modules once
+// FromDust.exe --version
+int FromdustMain(const rex::CLIArgList& args) {
+  if (args.Has("version")) {
+    OpenConsole(false);
+    std::printf("From Dust %s\n", FROMDUST_VERSION);
+    return 0;
+  }
+  if (args.Has("prepare")) {
+    OpenConsole(false);
+    if (!HasAvx2()) {
+      std::printf("error: %s\n", kNeedsAvx2);
+      return 1;
+    }
+    return fromdust_setup::Prepare(PathArgument(args, "game"));
+  }
+  if (args.GetOptions().empty() && args.GetPositionals().empty() && fromdust_launcher::OpenInsteadOfGame()) return 0;
+
+  if (!HasAvx2()) return ShowError(kNeedsAvx2);
+  // --title.game_root (tests) goes to the SDK as it is.
+  fs::path game;
+  if (const fs::path given = PathArgument(args, "game"); !given.empty()) {
+    game = fromdust_setup::FindGame(given);
+    if (game.empty()) return ShowError("From Dust for Xbox 360 was not found in the chosen folder.");
+  } else if (!args.Has("title.game_root")) {
+    game = fromdust_setup::RememberedGame();
+    if (game.empty()) {
+      const fs::path chosen = AskForGame();
+      if (chosen.empty()) return 0;
+      game = fromdust_setup::FindGame(chosen);
+      if (game.empty()) return ShowError("That file is not From Dust for Xbox 360.");
+    }
+  }
+  if (!fromdust_code::Ready()) {
+    OpenConsole(true);
+    std::printf("The first start makes the game's code from your copy. This takes a few minutes, once.\n");
+    if (fromdust_setup::Prepare(game.empty() ? PathArgument(args, "title.game_root") : game) != 0)
+      return ShowError("The game's code could not be made. The console window tells why.");
+    FreeConsole();
+  } else if (!game.empty() && args.Has("game")) {
+    fromdust_setup::RememberGame(game);
+  }
+
+  std::string error;
+  rex::kernel::RecompiledModule* code = fromdust_code::Load(error);
+  if (!code) return ShowError(error);
+  PrepareSettingsFile();
+
+  // The app would report --game as an unknown setting.
+  std::vector<std::string> rest;
+  const auto all = args.GetAll();
+  for (size_t i = 0; i < all.size(); ++i) {
+    if (all[i] == "--game") ++i;
+    else if (!all[i].starts_with("--game=")) rest.push_back(all[i]);
+  }
+  FromdustApp app(*code, game);
+  if (app.Init(rex::CLIArgList::Parse(rest)) && app.LaunchTitle()) app.Run();
+  return app.Shutdown();
+}
+
+}  // namespace
+
+REX_DETAIL_ENTRY_POINTS(FromdustMain)

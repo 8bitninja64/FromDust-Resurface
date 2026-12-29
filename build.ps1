@@ -10,4 +10,7 @@ clang --version | Select-Object -First 1
 cmake --preset win-amd64 "-DCMAKE_PREFIX_PATH=$sdk" "-Drexglue_DIR=$sdk/lib/cmake/rexglue"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 cmake --build --preset "win-amd64-$($Config.ToLower())"
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+# The game modules are made by the program itself, as on a player's PC: FromDust.exe --prepare --game=<package>.
+& "$PSScriptRoot/tools/setup_files.ps1" -Folder "$PSScriptRoot/out/build/win-amd64/$Config" -Sdk $sdk
 exit $LASTEXITCODE

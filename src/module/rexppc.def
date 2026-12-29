@@ -1,0 +1,11 @@
+; rexppc.dll's C++ functions under the names Zig gives them (NAME == EXPORT).
+LIBRARY rexppc.dll
+EXPORTS
+_ZN3rex3ppc15ResolveFunctionEj == "?ResolveFunction@ppc@rex@@YAP6AXAEAUPPCContext@@PEAE@ZI@Z"
+_ZN3rex3ppc4TrapER10PPCContextPht == "?Trap@ppc@rex@@YAXAEAUPPCContext@@PEAEG@Z"
+_ZN3rex3ppc9MMIOLoad8Ej == "?MMIOLoad8@ppc@rex@@YAEI@Z"
+_ZN3rex3ppc10MMIOLoad16Ej == "?MMIOLoad16@ppc@rex@@YAGI@Z"
+_ZN3rex3ppc10MMIOLoad32Ej == "?MMIOLoad32@ppc@rex@@YAII@Z"
+_ZN3rex3ppc11MMIOStore32Ejj == "?MMIOStore32@ppc@rex@@YAXII@Z"
+_ZN3rex3ppc15MMIONarrowStoreEjj == "?MMIONarrowStore@ppc@rex@@YAXII@Z"
+_ZN3rex3ppc6detail10mmio_slotsE == "?mmio_slots@detail@ppc@rex@@3PAUMMIORecipient@23@A" DATA

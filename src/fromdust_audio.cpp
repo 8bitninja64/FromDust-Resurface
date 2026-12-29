@@ -8,7 +8,7 @@
 //
 // FROMDUST_AUDIO_LOG=<file> appends each channel's level once a second.
 #define _CRT_SECURE_NO_WARNINGS
-#include "generated/default/fromdust_funcs.h"
+#include "fromdust_guest.h"
 #include "fromdust_settings.h"
 
 #include <rex/apu/audio_system.h>

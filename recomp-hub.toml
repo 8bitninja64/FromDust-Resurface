@@ -1,0 +1,711 @@
+# The manifest of the "From Dust Launcher": a release ships Recomp Hub unmodified as launcher.exe with
+# this file beside it (tools/package.ps1, docs/LAUNCHER.md). It uses only what the game offers, so the
+# game still starts on its own:
+#   FromDust.exe --prepare --game=<copy>        translates and compiles the game's code, once
+#   FromDust.exe --game=<copy>                  starts the game
+#   FromDust.ini beside the program             the settings that F1 and Recomp Settings also change
+
+schema = 1
+
+[game]
+id = "from-dust"
+name = "From Dust"
+platform = "Xbox 360"
+developer = "FromDust-PC contributors"
+description = "Native PC port of From Dust by static recompilation. Bring your own copy: no game data is included or downloaded."
+
+[launch]
+args = ["--game={input:game}"]
+supports_direct_launch = true
+env = { RECOMPLAUNCHER = "1" }
+
+[launch.windows]
+program = ["FromDust.exe"]
+
+[paths]
+config = "{game_dir}/FromDust.ini"
+saves = "{data}"
+logs = "{game_dir}/logs"
+cache = "{data}/cache"
+
+[[inputs]]
+id = "game"
+label = "Your copy of From Dust for Xbox 360"
+help = "Choose the folder that holds the game's package (a file with a long number as its name and no extension), or a folder with the extracted game. The first setup turns the game's code into PC code once; nothing is downloaded."
+kinds = ["folder"]
+
+[prepare]
+label = "Getting the game ready from your copy (once, several minutes)"
+progress = "lines"
+space_mb = 1500
+
+[[prepare.steps]]
+id = "code"
+label = "Making the game code"
+args = ["--prepare", "--game={input:game}"]
+done = ["{data}/code/ready.txt"]
+# Again after an update that brings other setup files; it returns at once when nothing changed.
+stamp = ["{game_dir}/setup/setup-id.txt", "{game_dir}/setup/fromdust_links.h", "{game_dir}/setup/module/module_glue.cpp"]
+
+# Taken from the player's own title screen the first time it is up (src/fromdust_launcher_art.cpp).
+[artwork.prepared]
+background = "{data}/launcher/background.jpg"
+
+# The night sky and the bone white of the title screen.
+[theme]
+primary = "#143A78"
+accent = "#E3D8BF"
+background = "#060D1C"
+
+[features]
+first_time_setup = true
+graphics_presets = true
+diagnostics = true
+
+[safe_mode]
+description = "Starts the game once in a window with the original picture and every cheat off. Your settings are restored afterwards."
+config = { "ui/fullscreen" = "false", "gpu/resolution_scale_x" = "1", "gpu/resolution_scale_y" = "1", "fromdust/fps" = "30", "fromdust/shadow_resolution" = "512", "gpu.xenos/present_hdr" = "'off'", "gpu.xenos/present_fsr" = "false", "gpu.xenos/texture_pack" = "false", "gpu.xenos/swap_post_effect" = "'none'", "fromdust/all_powers" = "false", "fromdust/no_power_cooldown" = "false", "fromdust/instant_pickup" = "false", "fromdust/unlock_all_levels" = "false" }
+
+[graphics]
+format = "ini"
+
+[[graphics.presets]]
+id = "original"
+label = "Original"
+description = "As on the Xbox 360: 720p, 30 frames per second."
+set = { "gpu/resolution_scale_x" = "1", "gpu/resolution_scale_y" = "1", "fromdust/fps" = "30", "gpu.xenos/swap_post_effect" = "'none'", "gpu/anisotropic_override" = "-1", "fromdust/shadow_resolution" = "512" }
+
+[[graphics.presets]]
+id = "performance"
+label = "Performance"
+description = "For integrated graphics and handhelds: 720p, 60 frames per second."
+set = { "gpu/resolution_scale_x" = "1", "gpu/resolution_scale_y" = "1", "fromdust/fps" = "60", "gpu.xenos/swap_post_effect" = "'none'", "gpu/anisotropic_override" = "3", "fromdust/shadow_resolution" = "512" }
+
+[[graphics.presets]]
+id = "balanced"
+label = "Balanced"
+description = "1440p, 60 frames per second, antialiasing."
+set = { "gpu/resolution_scale_x" = "2", "gpu/resolution_scale_y" = "2", "fromdust/fps" = "60", "gpu.xenos/swap_post_effect" = "'fxaa'", "gpu/anisotropic_override" = "5", "fromdust/shadow_resolution" = "512" }
+
+[[graphics.presets]]
+id = "quality"
+label = "Quality"
+description = "2160p, 60 frames per second, antialiasing. Needs a fast graphics card."
+set = { "gpu/resolution_scale_x" = "3", "gpu/resolution_scale_y" = "3", "fromdust/fps" = "60", "gpu.xenos/swap_post_effect" = "'fxaa'", "gpu/anisotropic_override" = "5", "fromdust/shadow_resolution" = "512" }
+
+# The settings of the F1 menu and of Recomp Settings in the game (src/fromdust_menu_items.h), with the
+# defaults of a new FromDust.ini. The file is TOML: words are in single quotes, and a number with a
+# decimal point is written exactly as the game writes it. At most 64 rows.
+[options]
+format = "ini"
+reset = true
+
+[[options.categories]]
+id = "display"
+label = "Display"
+help = "Picture size, frame rate and window. The game's F1 menu changes the same settings."
+
+[[options.categories.rows]]
+id = "frame_rate"
+label = "Frame rate"
+help = "30 is the console's. Game speed is the same at every rate."
+default = "60"
+choices = [
+  { id = "30", label = "30 (original)", set = { "fromdust/fps" = "30" } },
+  { id = "60", label = "60", set = { "fromdust/fps" = "60" } },
+  { id = "120", label = "120", set = { "fromdust/fps" = "120" } },
+  { id = "144", label = "144", set = { "fromdust/fps" = "144" } },
+  { id = "165", label = "165", set = { "fromdust/fps" = "165" } },
+  { id = "240", label = "240", set = { "fromdust/fps" = "240" } },
+]
+
+[[options.categories.rows]]
+id = "aspect_ratio"
+label = "Aspect ratio"
+help = "Wider shapes show more of the world at the sides. The menus stay 16:9 in the middle."
+default = "auto"
+choices = [
+  { id = "auto", label = "Auto", set = { "fromdust/aspect_ratio" = "'auto'" } },
+  { id = "16_9", label = "16:9", set = { "fromdust/aspect_ratio" = "'16:9'" } },
+  { id = "16_10", label = "16:10", set = { "fromdust/aspect_ratio" = "'16:10'" } },
+  { id = "21_9", label = "21:9", set = { "fromdust/aspect_ratio" = "'21:9'" } },
+  { id = "32_9", label = "32:9", set = { "fromdust/aspect_ratio" = "'32:9'" } },
+  { id = "4_3", label = "4:3", set = { "fromdust/aspect_ratio" = "'4:3'" } },
+  { id = "original", label = "Original", set = { "fromdust/aspect_ratio" = "'original'" } },
+]
+
+[[options.categories.rows]]
+id = "resolution"
+label = "Resolution"
+help = "What the game draws at. 720p is the console's own; higher is sharper and needs a faster graphics card."
+default = "720p"
+choices = [
+  { id = "720p", label = "720p", set = { "gpu/resolution_scale_x" = "1", "gpu/resolution_scale_y" = "1" } },
+  { id = "1440p", label = "1440p", set = { "gpu/resolution_scale_x" = "2", "gpu/resolution_scale_y" = "2" } },
+  { id = "2160p", label = "2160p", set = { "gpu/resolution_scale_x" = "3", "gpu/resolution_scale_y" = "3" } },
+  { id = "2880p", label = "2880p", set = { "gpu/resolution_scale_x" = "4", "gpu/resolution_scale_y" = "4" } },
+]
+
+[[options.categories.rows]]
+id = "antialiasing"
+label = "Antialiasing"
+help = "Smooths jagged edges."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "gpu.xenos/swap_post_effect" = "'none'" } },
+  { id = "fxaa", label = "FXAA", set = { "gpu.xenos/swap_post_effect" = "'fxaa'" } },
+  { id = "fxaa_extreme", label = "FXAA extreme", set = { "gpu.xenos/swap_post_effect" = "'fxaa_extreme'" } },
+]
+
+[[options.categories.rows]]
+id = "filtering"
+label = "Texture filtering"
+help = "Keeps the ground sharp in the distance."
+default = "16x"
+choices = [
+  { id = "game", label = "Game default", set = { "gpu/anisotropic_override" = "-1" } },
+  { id = "off", label = "Off", set = { "gpu/anisotropic_override" = "0" } },
+  { id = "2x", label = "2x", set = { "gpu/anisotropic_override" = "2" } },
+  { id = "4x", label = "4x", set = { "gpu/anisotropic_override" = "3" } },
+  { id = "8x", label = "8x", set = { "gpu/anisotropic_override" = "4" } },
+  { id = "16x", label = "16x", set = { "gpu/anisotropic_override" = "5" } },
+]
+
+[[options.categories.rows]]
+id = "vsync"
+label = "V-sync"
+help = "Waits for the screen's refresh: no tearing."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "gpu/vsync" = "false" } },
+  { id = "on", label = "On", set = { "gpu/vsync" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "fullscreen"
+label = "Fullscreen"
+help = "Off plays in a window."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "ui/fullscreen" = "false" } },
+  { id = "on", label = "On", set = { "ui/fullscreen" = "true" } },
+]
+
+[[options.categories]]
+id = "graphics"
+label = "Graphics"
+help = "Camera, shadows, upscaling and HDR."
+
+[[options.categories.rows]]
+id = "camera_distance"
+label = "Camera distance"
+help = "How far the god view is from the ground. 100% is the original."
+default = "100"
+choices = [
+  { id = "50", label = "50%", set = { "fromdust/camera_distance" = "0.5" } },
+  { id = "60", label = "60%", set = { "fromdust/camera_distance" = "0.6" } },
+  { id = "70", label = "70%", set = { "fromdust/camera_distance" = "0.7" } },
+  { id = "80", label = "80%", set = { "fromdust/camera_distance" = "0.8" } },
+  { id = "90", label = "90%", set = { "fromdust/camera_distance" = "0.9" } },
+  { id = "100", label = "100%", set = { "fromdust/camera_distance" = "1.0" } },
+  { id = "110", label = "110%", set = { "fromdust/camera_distance" = "1.1" } },
+  { id = "120", label = "120%", set = { "fromdust/camera_distance" = "1.2" } },
+  { id = "130", label = "130%", set = { "fromdust/camera_distance" = "1.3" } },
+  { id = "140", label = "140%", set = { "fromdust/camera_distance" = "1.4" } },
+  { id = "150", label = "150%", set = { "fromdust/camera_distance" = "1.5" } },
+  { id = "160", label = "160%", set = { "fromdust/camera_distance" = "1.6" } },
+  { id = "170", label = "170%", set = { "fromdust/camera_distance" = "1.7" } },
+  { id = "180", label = "180%", set = { "fromdust/camera_distance" = "1.8" } },
+  { id = "190", label = "190%", set = { "fromdust/camera_distance" = "1.9" } },
+  { id = "200", label = "200%", set = { "fromdust/camera_distance" = "2.0" } },
+  { id = "210", label = "210%", set = { "fromdust/camera_distance" = "2.1" } },
+  { id = "220", label = "220%", set = { "fromdust/camera_distance" = "2.2" } },
+  { id = "230", label = "230%", set = { "fromdust/camera_distance" = "2.3" } },
+  { id = "240", label = "240%", set = { "fromdust/camera_distance" = "2.4" } },
+  { id = "250", label = "250%", set = { "fromdust/camera_distance" = "2.5" } },
+  { id = "260", label = "260%", set = { "fromdust/camera_distance" = "2.6" } },
+  { id = "270", label = "270%", set = { "fromdust/camera_distance" = "2.7" } },
+  { id = "280", label = "280%", set = { "fromdust/camera_distance" = "2.8" } },
+  { id = "290", label = "290%", set = { "fromdust/camera_distance" = "2.9" } },
+  { id = "300", label = "300%", set = { "fromdust/camera_distance" = "3.0" } },
+]
+
+[[options.categories.rows]]
+id = "field_of_view"
+label = "Field of view"
+help = "How much of the world the god view shows. 100% is the original."
+default = "100"
+choices = [
+  { id = "60", label = "60%", set = { "fromdust/field_of_view" = "0.6" } },
+  { id = "70", label = "70%", set = { "fromdust/field_of_view" = "0.7" } },
+  { id = "80", label = "80%", set = { "fromdust/field_of_view" = "0.8" } },
+  { id = "90", label = "90%", set = { "fromdust/field_of_view" = "0.9" } },
+  { id = "100", label = "100%", set = { "fromdust/field_of_view" = "1.0" } },
+  { id = "110", label = "110%", set = { "fromdust/field_of_view" = "1.1" } },
+  { id = "120", label = "120%", set = { "fromdust/field_of_view" = "1.2" } },
+  { id = "130", label = "130%", set = { "fromdust/field_of_view" = "1.3" } },
+  { id = "140", label = "140%", set = { "fromdust/field_of_view" = "1.4" } },
+  { id = "150", label = "150%", set = { "fromdust/field_of_view" = "1.5" } },
+  { id = "160", label = "160%", set = { "fromdust/field_of_view" = "1.6" } },
+  { id = "170", label = "170%", set = { "fromdust/field_of_view" = "1.7" } },
+  { id = "180", label = "180%", set = { "fromdust/field_of_view" = "1.8" } },
+  { id = "190", label = "190%", set = { "fromdust/field_of_view" = "1.9" } },
+  { id = "200", label = "200%", set = { "fromdust/field_of_view" = "2.0" } },
+]
+
+[[options.categories.rows]]
+id = "shadow_quality"
+label = "Shadow quality"
+help = "High is slow at 1440p and above."
+default = "original"
+choices = [
+  { id = "original", label = "Original", set = { "fromdust/shadow_resolution" = "512" } },
+  { id = "high", label = "High", set = { "fromdust/shadow_resolution" = "1024" } },
+]
+
+[[options.categories.rows]]
+id = "shadow_distance"
+label = "Shadow distance"
+help = "How far the sun's shadows reach. 100% is the original."
+default = "100"
+choices = [
+  { id = "50", label = "50%", set = { "fromdust/shadow_distance" = "0.5" } },
+  { id = "60", label = "60%", set = { "fromdust/shadow_distance" = "0.6" } },
+  { id = "70", label = "70%", set = { "fromdust/shadow_distance" = "0.7" } },
+  { id = "80", label = "80%", set = { "fromdust/shadow_distance" = "0.8" } },
+  { id = "90", label = "90%", set = { "fromdust/shadow_distance" = "0.9" } },
+  { id = "100", label = "100%", set = { "fromdust/shadow_distance" = "1.0" } },
+  { id = "110", label = "110%", set = { "fromdust/shadow_distance" = "1.1" } },
+  { id = "120", label = "120%", set = { "fromdust/shadow_distance" = "1.2" } },
+  { id = "130", label = "130%", set = { "fromdust/shadow_distance" = "1.3" } },
+  { id = "140", label = "140%", set = { "fromdust/shadow_distance" = "1.4" } },
+  { id = "150", label = "150%", set = { "fromdust/shadow_distance" = "1.5" } },
+  { id = "160", label = "160%", set = { "fromdust/shadow_distance" = "1.6" } },
+  { id = "170", label = "170%", set = { "fromdust/shadow_distance" = "1.7" } },
+  { id = "180", label = "180%", set = { "fromdust/shadow_distance" = "1.8" } },
+  { id = "190", label = "190%", set = { "fromdust/shadow_distance" = "1.9" } },
+  { id = "200", label = "200%", set = { "fromdust/shadow_distance" = "2.0" } },
+  { id = "210", label = "210%", set = { "fromdust/shadow_distance" = "2.1" } },
+  { id = "220", label = "220%", set = { "fromdust/shadow_distance" = "2.2" } },
+  { id = "230", label = "230%", set = { "fromdust/shadow_distance" = "2.3" } },
+  { id = "240", label = "240%", set = { "fromdust/shadow_distance" = "2.4" } },
+  { id = "250", label = "250%", set = { "fromdust/shadow_distance" = "2.5" } },
+  { id = "260", label = "260%", set = { "fromdust/shadow_distance" = "2.6" } },
+  { id = "270", label = "270%", set = { "fromdust/shadow_distance" = "2.7" } },
+  { id = "280", label = "280%", set = { "fromdust/shadow_distance" = "2.8" } },
+  { id = "290", label = "290%", set = { "fromdust/shadow_distance" = "2.9" } },
+  { id = "300", label = "300%", set = { "fromdust/shadow_distance" = "3.0" } },
+]
+
+[[options.categories.rows]]
+id = "distance_blur"
+label = "Distance blur"
+help = "The original's soft far view. Off keeps the distance sharp."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/distance_blur" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/distance_blur" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "texture_pack"
+label = "Texture pack"
+help = "Uses the replacement textures in user/textures, if there are any."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "gpu.xenos/texture_pack" = "false" } },
+  { id = "on", label = "On", set = { "gpu.xenos/texture_pack" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "upscaling"
+label = "Upscaling (FSR)"
+help = "Sharper when the resolution is lower than your screen's."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "gpu.xenos/present_fsr" = "false" } },
+  { id = "on", label = "On", set = { "gpu.xenos/present_fsr" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "fsr_sharpness"
+label = "FSR sharpness"
+help = "Used only with upscaling."
+default = "80"
+choices = [
+  { id = "0", label = "0%", set = { "gpu.xenos/present_fsr_sharpness" = "0.0" } },
+  { id = "10", label = "10%", set = { "gpu.xenos/present_fsr_sharpness" = "0.1" } },
+  { id = "20", label = "20%", set = { "gpu.xenos/present_fsr_sharpness" = "0.2" } },
+  { id = "30", label = "30%", set = { "gpu.xenos/present_fsr_sharpness" = "0.3" } },
+  { id = "40", label = "40%", set = { "gpu.xenos/present_fsr_sharpness" = "0.4" } },
+  { id = "50", label = "50%", set = { "gpu.xenos/present_fsr_sharpness" = "0.5" } },
+  { id = "60", label = "60%", set = { "gpu.xenos/present_fsr_sharpness" = "0.6" } },
+  { id = "70", label = "70%", set = { "gpu.xenos/present_fsr_sharpness" = "0.7" } },
+  { id = "80", label = "80%", set = { "gpu.xenos/present_fsr_sharpness" = "0.8" } },
+  { id = "90", label = "90%", set = { "gpu.xenos/present_fsr_sharpness" = "0.9" } },
+  { id = "100", label = "100%", set = { "gpu.xenos/present_fsr_sharpness" = "1.0" } },
+]
+
+[[options.categories.rows]]
+id = "hdr"
+label = "HDR"
+help = "Needs a screen that is in HDR mode."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "gpu.xenos/present_hdr" = "'off'" } },
+  { id = "on", label = "On", set = { "gpu.xenos/present_hdr" = "'auto'" } },
+]
+
+[[options.categories.rows]]
+id = "hdr_brightness"
+label = "HDR brightness (nits)"
+help = "Brightness of a white page in HDR."
+kind = "slider"
+key = "gpu.xenos/present_hdr_paper_white"
+min = 80
+max = 500
+step = 20
+default = "200"
+
+[[options.categories]]
+id = "audio"
+label = "Audio"
+help = "Volume and speakers."
+
+[[options.categories.rows]]
+id = "volume"
+label = "Volume"
+help = "Up to twice the original's."
+default = "100"
+choices = [
+  { id = "0", label = "0%", set = { "apu/gain" = "0.0" } },
+  { id = "10", label = "10%", set = { "apu/gain" = "0.1" } },
+  { id = "20", label = "20%", set = { "apu/gain" = "0.2" } },
+  { id = "30", label = "30%", set = { "apu/gain" = "0.3" } },
+  { id = "40", label = "40%", set = { "apu/gain" = "0.4" } },
+  { id = "50", label = "50%", set = { "apu/gain" = "0.5" } },
+  { id = "60", label = "60%", set = { "apu/gain" = "0.6" } },
+  { id = "70", label = "70%", set = { "apu/gain" = "0.7" } },
+  { id = "80", label = "80%", set = { "apu/gain" = "0.8" } },
+  { id = "90", label = "90%", set = { "apu/gain" = "0.9" } },
+  { id = "100", label = "100%", set = { "apu/gain" = "1.0" } },
+  { id = "110", label = "110%", set = { "apu/gain" = "1.1" } },
+  { id = "120", label = "120%", set = { "apu/gain" = "1.2" } },
+  { id = "130", label = "130%", set = { "apu/gain" = "1.3" } },
+  { id = "140", label = "140%", set = { "apu/gain" = "1.4" } },
+  { id = "150", label = "150%", set = { "apu/gain" = "1.5" } },
+  { id = "160", label = "160%", set = { "apu/gain" = "1.6" } },
+  { id = "170", label = "170%", set = { "apu/gain" = "1.7" } },
+  { id = "180", label = "180%", set = { "apu/gain" = "1.8" } },
+  { id = "190", label = "190%", set = { "apu/gain" = "1.9" } },
+  { id = "200", label = "200%", set = { "apu/gain" = "2.0" } },
+]
+
+[[options.categories.rows]]
+id = "mute_background"
+label = "Mute in the background"
+help = "Silent while another window is in front."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "apu/mute_unfocused" = "false" } },
+  { id = "on", label = "On", set = { "apu/mute_unfocused" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "speakers"
+label = "Speakers"
+help = "Auto plays 5.1 surround on a device that has it."
+default = "auto"
+choices = [
+  { id = "auto", label = "Auto", set = { "fromdust/speakers" = "'auto'" } },
+  { id = "stereo", label = "Stereo", set = { "fromdust/speakers" = "'stereo'" } },
+]
+
+[[options.categories.rows]]
+id = "center"
+label = "Center (voice)"
+help = "Level on a 5.1 device."
+default = "100"
+choices = [
+  { id = "0", label = "0%", set = { "apu/center" = "0.0" } },
+  { id = "10", label = "10%", set = { "apu/center" = "0.1" } },
+  { id = "20", label = "20%", set = { "apu/center" = "0.2" } },
+  { id = "30", label = "30%", set = { "apu/center" = "0.3" } },
+  { id = "40", label = "40%", set = { "apu/center" = "0.4" } },
+  { id = "50", label = "50%", set = { "apu/center" = "0.5" } },
+  { id = "60", label = "60%", set = { "apu/center" = "0.6" } },
+  { id = "70", label = "70%", set = { "apu/center" = "0.7" } },
+  { id = "80", label = "80%", set = { "apu/center" = "0.8" } },
+  { id = "90", label = "90%", set = { "apu/center" = "0.9" } },
+  { id = "100", label = "100%", set = { "apu/center" = "1.0" } },
+  { id = "110", label = "110%", set = { "apu/center" = "1.1" } },
+  { id = "120", label = "120%", set = { "apu/center" = "1.2" } },
+  { id = "130", label = "130%", set = { "apu/center" = "1.3" } },
+  { id = "140", label = "140%", set = { "apu/center" = "1.4" } },
+  { id = "150", label = "150%", set = { "apu/center" = "1.5" } },
+  { id = "160", label = "160%", set = { "apu/center" = "1.6" } },
+  { id = "170", label = "170%", set = { "apu/center" = "1.7" } },
+  { id = "180", label = "180%", set = { "apu/center" = "1.8" } },
+  { id = "190", label = "190%", set = { "apu/center" = "1.9" } },
+  { id = "200", label = "200%", set = { "apu/center" = "2.0" } },
+]
+
+[[options.categories.rows]]
+id = "rear"
+label = "Rear speakers"
+help = "Level on a 5.1 device."
+default = "100"
+choices = [
+  { id = "0", label = "0%", set = { "apu/surround" = "0.0" } },
+  { id = "10", label = "10%", set = { "apu/surround" = "0.1" } },
+  { id = "20", label = "20%", set = { "apu/surround" = "0.2" } },
+  { id = "30", label = "30%", set = { "apu/surround" = "0.3" } },
+  { id = "40", label = "40%", set = { "apu/surround" = "0.4" } },
+  { id = "50", label = "50%", set = { "apu/surround" = "0.5" } },
+  { id = "60", label = "60%", set = { "apu/surround" = "0.6" } },
+  { id = "70", label = "70%", set = { "apu/surround" = "0.7" } },
+  { id = "80", label = "80%", set = { "apu/surround" = "0.8" } },
+  { id = "90", label = "90%", set = { "apu/surround" = "0.9" } },
+  { id = "100", label = "100%", set = { "apu/surround" = "1.0" } },
+  { id = "110", label = "110%", set = { "apu/surround" = "1.1" } },
+  { id = "120", label = "120%", set = { "apu/surround" = "1.2" } },
+  { id = "130", label = "130%", set = { "apu/surround" = "1.3" } },
+  { id = "140", label = "140%", set = { "apu/surround" = "1.4" } },
+  { id = "150", label = "150%", set = { "apu/surround" = "1.5" } },
+  { id = "160", label = "160%", set = { "apu/surround" = "1.6" } },
+  { id = "170", label = "170%", set = { "apu/surround" = "1.7" } },
+  { id = "180", label = "180%", set = { "apu/surround" = "1.8" } },
+  { id = "190", label = "190%", set = { "apu/surround" = "1.9" } },
+  { id = "200", label = "200%", set = { "apu/surround" = "2.0" } },
+]
+
+[[options.categories.rows]]
+id = "subwoofer"
+label = "Subwoofer"
+help = "Bass on a 5.1 device."
+default = "100"
+choices = [
+  { id = "0", label = "0%", set = { "fromdust/subwoofer_bass" = "0.0" } },
+  { id = "10", label = "10%", set = { "fromdust/subwoofer_bass" = "0.1" } },
+  { id = "20", label = "20%", set = { "fromdust/subwoofer_bass" = "0.2" } },
+  { id = "30", label = "30%", set = { "fromdust/subwoofer_bass" = "0.3" } },
+  { id = "40", label = "40%", set = { "fromdust/subwoofer_bass" = "0.4" } },
+  { id = "50", label = "50%", set = { "fromdust/subwoofer_bass" = "0.5" } },
+  { id = "60", label = "60%", set = { "fromdust/subwoofer_bass" = "0.6" } },
+  { id = "70", label = "70%", set = { "fromdust/subwoofer_bass" = "0.7" } },
+  { id = "80", label = "80%", set = { "fromdust/subwoofer_bass" = "0.8" } },
+  { id = "90", label = "90%", set = { "fromdust/subwoofer_bass" = "0.9" } },
+  { id = "100", label = "100%", set = { "fromdust/subwoofer_bass" = "1.0" } },
+  { id = "110", label = "110%", set = { "fromdust/subwoofer_bass" = "1.1" } },
+  { id = "120", label = "120%", set = { "fromdust/subwoofer_bass" = "1.2" } },
+  { id = "130", label = "130%", set = { "fromdust/subwoofer_bass" = "1.3" } },
+  { id = "140", label = "140%", set = { "fromdust/subwoofer_bass" = "1.4" } },
+  { id = "150", label = "150%", set = { "fromdust/subwoofer_bass" = "1.5" } },
+  { id = "160", label = "160%", set = { "fromdust/subwoofer_bass" = "1.6" } },
+  { id = "170", label = "170%", set = { "fromdust/subwoofer_bass" = "1.7" } },
+  { id = "180", label = "180%", set = { "fromdust/subwoofer_bass" = "1.8" } },
+  { id = "190", label = "190%", set = { "fromdust/subwoofer_bass" = "1.9" } },
+  { id = "200", label = "200%", set = { "fromdust/subwoofer_bass" = "2.0" } },
+]
+
+[[options.categories]]
+id = "controls"
+label = "Controls"
+help = "Keys and controller buttons are changed in the game: F1, Keyboard and Controller."
+
+[[options.categories.rows]]
+id = "mouse_breath"
+label = "Mouse moves the Breath"
+help = "A controller or the keyboard takes over when it is used."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/mouse_cursor" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/mouse_cursor" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "mouse_speed"
+label = "Mouse speed"
+help = "1.0x moves with the hand."
+default = "10"
+choices = [
+  { id = "1", label = "0.1x", set = { "fromdust/mouse_sensitivity" = "0.1" } },
+  { id = "2", label = "0.2x", set = { "fromdust/mouse_sensitivity" = "0.2" } },
+  { id = "3", label = "0.3x", set = { "fromdust/mouse_sensitivity" = "0.3" } },
+  { id = "4", label = "0.4x", set = { "fromdust/mouse_sensitivity" = "0.4" } },
+  { id = "5", label = "0.5x", set = { "fromdust/mouse_sensitivity" = "0.5" } },
+  { id = "6", label = "0.6x", set = { "fromdust/mouse_sensitivity" = "0.6" } },
+  { id = "7", label = "0.7x", set = { "fromdust/mouse_sensitivity" = "0.7" } },
+  { id = "8", label = "0.8x", set = { "fromdust/mouse_sensitivity" = "0.8" } },
+  { id = "9", label = "0.9x", set = { "fromdust/mouse_sensitivity" = "0.9" } },
+  { id = "10", label = "1.0x", set = { "fromdust/mouse_sensitivity" = "1.0" } },
+  { id = "11", label = "1.1x", set = { "fromdust/mouse_sensitivity" = "1.1" } },
+  { id = "12", label = "1.2x", set = { "fromdust/mouse_sensitivity" = "1.2" } },
+  { id = "13", label = "1.3x", set = { "fromdust/mouse_sensitivity" = "1.3" } },
+  { id = "14", label = "1.4x", set = { "fromdust/mouse_sensitivity" = "1.4" } },
+  { id = "15", label = "1.5x", set = { "fromdust/mouse_sensitivity" = "1.5" } },
+  { id = "16", label = "1.6x", set = { "fromdust/mouse_sensitivity" = "1.6" } },
+  { id = "17", label = "1.7x", set = { "fromdust/mouse_sensitivity" = "1.7" } },
+  { id = "18", label = "1.8x", set = { "fromdust/mouse_sensitivity" = "1.8" } },
+  { id = "19", label = "1.9x", set = { "fromdust/mouse_sensitivity" = "1.9" } },
+  { id = "20", label = "2.0x", set = { "fromdust/mouse_sensitivity" = "2.0" } },
+  { id = "21", label = "2.1x", set = { "fromdust/mouse_sensitivity" = "2.1" } },
+  { id = "22", label = "2.2x", set = { "fromdust/mouse_sensitivity" = "2.2" } },
+  { id = "23", label = "2.3x", set = { "fromdust/mouse_sensitivity" = "2.3" } },
+  { id = "24", label = "2.4x", set = { "fromdust/mouse_sensitivity" = "2.4" } },
+  { id = "25", label = "2.5x", set = { "fromdust/mouse_sensitivity" = "2.5" } },
+  { id = "26", label = "2.6x", set = { "fromdust/mouse_sensitivity" = "2.6" } },
+  { id = "27", label = "2.7x", set = { "fromdust/mouse_sensitivity" = "2.7" } },
+  { id = "28", label = "2.8x", set = { "fromdust/mouse_sensitivity" = "2.8" } },
+  { id = "29", label = "2.9x", set = { "fromdust/mouse_sensitivity" = "2.9" } },
+  { id = "30", label = "3.0x", set = { "fromdust/mouse_sensitivity" = "3.0" } },
+]
+
+[[options.categories.rows]]
+id = "keyboard_mouse"
+label = "Keyboard and mouse"
+help = "Off leaves only the controller."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "hid/mnk_mode" = "false" } },
+  { id = "on", label = "On", set = { "hid/mnk_mode" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "vibration"
+label = "Vibration"
+help = "Controller vibration."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "hid/vibration" = "false" } },
+  { id = "on", label = "On", set = { "hid/vibration" = "true" } },
+]
+
+[[options.categories]]
+id = "game"
+label = "Game"
+help = "Logos, cinematics and saves."
+
+[[options.categories.rows]]
+id = "skip_intro"
+label = "Skip the intro logos"
+help = "Starts at the title screen."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/skip_intro" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/skip_intro" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "skip_cinematics"
+label = "Skip cinematics"
+help = "Every story video ends at once."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/skip_cinematics" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/skip_cinematics" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "fast_forward_speed"
+label = "Fast forward speed"
+help = "While F6 or the chosen button is held."
+default = "40"
+choices = [
+  { id = "10", label = "1.0x", set = { "fromdust/fast_forward_speed" = "1.0" } },
+  { id = "20", label = "2.0x", set = { "fromdust/fast_forward_speed" = "2.0" } },
+  { id = "30", label = "3.0x", set = { "fromdust/fast_forward_speed" = "3.0" } },
+  { id = "40", label = "4.0x", set = { "fromdust/fast_forward_speed" = "4.0" } },
+  { id = "50", label = "5.0x", set = { "fromdust/fast_forward_speed" = "5.0" } },
+  { id = "60", label = "6.0x", set = { "fromdust/fast_forward_speed" = "6.0" } },
+  { id = "70", label = "7.0x", set = { "fromdust/fast_forward_speed" = "7.0" } },
+  { id = "80", label = "8.0x", set = { "fromdust/fast_forward_speed" = "8.0" } },
+  { id = "90", label = "9.0x", set = { "fromdust/fast_forward_speed" = "9.0" } },
+  { id = "100", label = "10.0x", set = { "fromdust/fast_forward_speed" = "10.0" } },
+  { id = "110", label = "11.0x", set = { "fromdust/fast_forward_speed" = "11.0" } },
+  { id = "120", label = "12.0x", set = { "fromdust/fast_forward_speed" = "12.0" } },
+  { id = "130", label = "13.0x", set = { "fromdust/fast_forward_speed" = "13.0" } },
+  { id = "140", label = "14.0x", set = { "fromdust/fast_forward_speed" = "14.0" } },
+  { id = "150", label = "15.0x", set = { "fromdust/fast_forward_speed" = "15.0" } },
+  { id = "160", label = "16.0x", set = { "fromdust/fast_forward_speed" = "16.0" } },
+]
+
+[[options.categories.rows]]
+id = "fast_forward_button"
+label = "Fast forward button"
+help = "Hold it to fast forward."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/fast_forward_button" = "''" } },
+  { id = "ls", label = "Left stick", set = { "fromdust/fast_forward_button" = "'LS'" } },
+  { id = "rs", label = "Right stick", set = { "fromdust/fast_forward_button" = "'RS'" } },
+  { id = "back", label = "Back", set = { "fromdust/fast_forward_button" = "'Back'" } },
+]
+
+[[options.categories.rows]]
+id = "save_slot"
+label = "Save slot"
+help = "Each slot is a game of its own."
+default = "1"
+choices = [
+  { id = "1", label = "1", set = { "fromdust/save_slot" = "1" } },
+  { id = "2", label = "2", set = { "fromdust/save_slot" = "2" } },
+  { id = "3", label = "3", set = { "fromdust/save_slot" = "3" } },
+  { id = "4", label = "4", set = { "fromdust/save_slot" = "4" } },
+  { id = "5", label = "5", set = { "fromdust/save_slot" = "5" } },
+]
+
+[[options.categories.rows]]
+id = "auto_backup"
+label = "Automatic backups"
+help = "Keeps copies of your save. F1, Saves restores one."
+default = "on"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/auto_backup" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/auto_backup" = "true" } },
+]
+
+[[options.categories]]
+id = "cheats"
+label = "Cheats"
+help = "All off is the original game."
+
+[[options.categories.rows]]
+id = "all_powers"
+label = "Last level powers"
+help = "The last level's four creation powers on every level."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/all_powers" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/all_powers" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "no_power_cooldown"
+label = "No power cooldown"
+help = "Village powers are always ready."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/no_power_cooldown" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/no_power_cooldown" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "instant_pickup"
+label = "Instant pickup"
+help = "The Breath picks up matter at once."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/instant_pickup" = "false", "fromdust/unlock_all_levels" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/instant_pickup" = "true" } },
+]
+
+[[options.categories.rows]]
+id = "unlock_all_levels"
+label = "Unlock all levels"
+help = "Every story map and challenge. This stays in your save."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "fromdust/unlock_all_levels" = "false" } },
+  { id = "on", label = "On", set = { "fromdust/unlock_all_levels" = "true" } },
+]

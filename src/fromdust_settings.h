@@ -88,6 +88,9 @@ struct FromdustBootProgress {
 };
 FromdustBootProgress GetFromdustBootProgress();
 
+// Leaves the flat UI out of the picture (src/fromdust_hooks.cpp).
+void SetFromdustUiHidden(bool hidden);
+
 // Target aspect ratio for the 3D projection (0 = the game's own), from fromdust.aspect_ratio.
 void SetFromdustAspect(float aspect);
 // The aspect ratio the image is presented at, for mapping the mouse pointer (src/fromdust_mouse.cpp).

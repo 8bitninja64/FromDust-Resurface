@@ -34,6 +34,43 @@ int64_t NowMs() {
 
 namespace menu = fromdust_menu;
 
+// The launcher's look ([theme] in recomp-hub.toml) for as long as it lives; the SDK's own windows keep theirs.
+class LauncherLook {
+ public:
+  LauncherLook() : saved_(ImGui::GetStyle()) {
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.WindowRounding = 10;
+    style.FrameRounding = style.GrabRounding = style.PopupRounding = style.ScrollbarRounding = 6;
+    style.WindowPadding = ImVec2(18, 14);
+    style.FramePadding = ImVec2(8, 5);
+    style.WindowBorderSize = 1;
+    style.FrameBorderSize = 0;
+    const auto bone = [](float alpha) { return ImVec4(0.89f, 0.85f, 0.75f, alpha); };
+    const auto night = [](float light, float alpha) { return ImVec4(0.08f * light, 0.12f * light, 0.21f * light, alpha); };
+    ImVec4* colors = style.Colors;
+    colors[ImGuiCol_Text] = ImVec4(0.95f, 0.96f, 0.98f, 1);
+    colors[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.66f, 0.73f, 1);
+    colors[ImGuiCol_WindowBg] = colors[ImGuiCol_PopupBg] = night(0.55f, 0.97f);
+    colors[ImGuiCol_Border] = colors[ImGuiCol_Separator] = bone(0.18f);
+    colors[ImGuiCol_TitleBg] = colors[ImGuiCol_TitleBgActive] = night(1, 1);
+    colors[ImGuiCol_FrameBg] = colors[ImGuiCol_Button] = night(1.3f, 1);
+    colors[ImGuiCol_FrameBgHovered] = colors[ImGuiCol_ButtonHovered] = night(1.9f, 1);
+    colors[ImGuiCol_FrameBgActive] = colors[ImGuiCol_ButtonActive] = night(2.4f, 1);
+    colors[ImGuiCol_Header] = night(1.6f, 1);
+    colors[ImGuiCol_HeaderHovered] = night(2.1f, 1);
+    colors[ImGuiCol_HeaderActive] = night(2.5f, 1);
+    colors[ImGuiCol_CheckMark] = colors[ImGuiCol_SliderGrabActive] = colors[ImGuiCol_NavCursor] = bone(1);
+    colors[ImGuiCol_SliderGrab] = bone(0.75f);
+    colors[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+    colors[ImGuiCol_ScrollbarGrab] = bone(0.25f);
+    colors[ImGuiCol_ScrollbarGrabHovered] = colors[ImGuiCol_ScrollbarGrabActive] = bone(0.5f);
+  }
+  ~LauncherLook() { ImGui::GetStyle() = saved_; }
+
+ private:
+  ImGuiStyle saved_;
+};
+
 class RecompMenu final : public rex::ui::DialogBase {
  public:
   bool Draw(ImGuiIO& io) override {
@@ -48,7 +85,7 @@ class RecompMenu final : public rex::ui::DialogBase {
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always,
                             ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.94f);
+    const LauncherLook look;
     bool open = true;
     if (ImGui::Begin("Recomp Settings", &open,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |

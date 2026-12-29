@@ -1,11 +1,12 @@
 // drive: scripted keyboard input and window screenshots for test runs (Windows only).
 //
-// Usage: drive <window title substring> <script> <output folder>
+// Usage: drive <window title substring, or =whole title> <script> <output folder>
 //
 // Script lines (blank lines and lines starting with # are ignored):
 //   sleep SECONDS            wait (fractions allowed)
 //   press KEY [MS]           key down, wait MS (default 200), key up
 //   hold KEY / release KEY   key down / key up
+//   click FX FY              left click at a fraction of the client area
 //   move FX FY               move the mouse pointer to a fraction of the client area
 //   mmove DX DY              relative mouse motion in pixels (what a locked pointer reads)
 //   shot NAME                save the window's client area as <output>/NAME.png
@@ -37,9 +38,13 @@ struct Search {
 BOOL CALLBACK enumWindow(HWND window, LPARAM param) {
     auto* search = reinterpret_cast<Search*>(param);
     if (!IsWindowVisible(window)) return TRUE;
-    wchar_t title[512];
+    wchar_t title[512]{};
     GetWindowTextW(window, title, 512);
-    if (std::wstring(title).find(search->needle) != std::wstring::npos) {
+    if (!title[0]) return TRUE;
+    // "=Title" is the whole title, so that no other window with the word in it gets the keys.
+    const bool match = search->needle.starts_with(L"=") ? search->needle.substr(1) == title
+                                                        : std::wstring(title).find(search->needle) != std::wstring::npos;
+    if (match) {
         search->found = window;
         return FALSE;
     }
@@ -91,6 +96,11 @@ void focusWindow(HWND window) {
 void sendKey(HWND window, WORD key, bool down) {
     if (!key) return;
     focusWindow(window);
+    // Never type into another program. Letting go of a key is always right.
+    if (down && (!window || GetForegroundWindow() != window)) {
+        std::printf("not in front, stopped\n");
+        std::exit(2);
+    }
     if (key == VK_LBUTTON || key == VK_RBUTTON) {
         // Mouse buttons are clicked at the middle of the window's client area.
         RECT client{};
@@ -236,6 +246,22 @@ int main(int argc, char** argv) {
                 SendInput(1, &motion, sizeof(motion));
                 std::this_thread::sleep_for(std::chrono::milliseconds(15));
             }
+        } else if (command == "click") {
+            double fx = std::atof(argument.c_str()), fy = 0.5;
+            words >> fy;
+            focusWindow(window);
+            RECT client{};
+            GetClientRect(window, &client);
+            POINT to{LONG(fx * client.right), LONG(fy * client.bottom)};
+            ClientToScreen(window, &to);
+            SetCursorPos(to.x, to.y);
+            sleepSeconds(0.15);
+            if (GetForegroundWindow() != window) { std::printf("not in front, no click\n"); continue; }
+            INPUT clicks[2]{};
+            clicks[0].type = clicks[1].type = INPUT_MOUSE;
+            clicks[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+            clicks[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+            SendInput(2, clicks, sizeof(INPUT));
         } else if (command == "move") {
             // move FX FY: pointer to a fraction of the client area, in a few steps (motion events).
             double fx = std::atof(argument.c_str()), fy = 0.5;

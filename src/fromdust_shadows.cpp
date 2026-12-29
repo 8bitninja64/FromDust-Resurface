@@ -14,7 +14,7 @@
 // it ENABLE_DOF (sub_821C63C0); without that the game uses its own shader without the blur.
 
 #include "fromdust_settings.h"
-#include "generated/default/fromdust_funcs.h"
+#include "fromdust_guest.h"
 
 #include <rex/ppc/hook.h>
 

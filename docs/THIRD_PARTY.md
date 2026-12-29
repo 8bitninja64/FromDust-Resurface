@@ -1,0 +1,11 @@
+# Third-party parts of a release
+
+| Part | What it is | Licence |
+|---|---|---|
+| `rex*.dll`, `setup/include/rex` | ReXGlue SDK 0.15.0 (https://github.com/rexglue/rexglue-sdk) with the changes in `rexglue-sdk-changes/` | BSD-3-Clause, `rexglue-sdk.txt`; its parts in the folders beside this file |
+| `setup/rexglue.exe` | ReXGlue's recompiler, a program of its own | GPL-2.0-or-later, `rexglue-COPYING.txt`, `rexglue-NOTICE.txt`; source: the SDK repository, tag v0.15.0, plus `rexglue-sdk-changes/` |
+| `setup/zig.zip` | The unmodified Zig 0.17.1 release (https://ziglang.org), used once to compile the game's code | MIT, `zig.txt`; the licences of mingw-w64, libc++, musl, glibc and others are inside the archive |
+| `launcher.exe` | Recomp Hub 0.4.0, unmodified (https://github.com/8bitninja64/recomp-hub) | GPL-3.0-or-later, `LICENSE-launcher.txt`, `THIRD_PARTY_NOTICES.txt` |
+| `msvcp140*.dll`, `vcruntime140*.dll` | Microsoft Visual C++ runtime | Microsoft's redistribution terms |
+
+From Dust is a game by Ubisoft. Nothing of it is in a release.

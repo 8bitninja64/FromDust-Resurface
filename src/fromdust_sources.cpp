@@ -10,7 +10,7 @@
 //
 // This file is built into the dustai module. FROMDUST_SOURCES_PER_FRAME=1 (tests only) turns it off.
 
-#include "generated/dustai_x360_f/fromdust_funcs.h"
+#include "fromdust_guest.h"
 
 #include "console_rate.h"
 

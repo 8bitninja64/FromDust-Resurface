@@ -3,3 +3,4 @@ out/
 runs/
 *.log
 *.xex
+dist/

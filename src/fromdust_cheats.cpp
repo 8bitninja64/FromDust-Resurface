@@ -8,7 +8,7 @@
 // (earth, lava, water, plants). Their X and B actions (sub_8A20EED0 -> sub_8A20DF48) count what was
 // made at +1460 against limits at +1384, 19 of each. Bit 2 of +1580 is the game's own
 // "NoCooldownMode": powers are charged at once and do not run out.
-#include "generated/dustai_x360_f/fromdust_funcs.h"
+#include "fromdust_guest.h"
 
 #include <rex/ppc/hook.h>
 #include <rex/settings_registry.h>

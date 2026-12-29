@@ -1,0 +1,5 @@
+; rexbase.dll's C++ functions under the names Zig gives them (NAME == EXPORT).
+LIBRARY rexbase.dll
+EXPORTS
+_ZN3rex8platform16FindImageSectionEPKvNSt3__117basic_string_viewIcNS3_11char_traitsIcEEEE == "?FindImageSection@platform@rex@@YA?AV?$span@$$CBE$0?0@std@@PEBXV?$basic_string_view@DU?$char_traits@D@std@@@4@@Z"
+_ZN3rex5Clock19QueryGuestTickCountEv == "?QueryGuestTickCount@Clock@rex@@SA_KXZ"

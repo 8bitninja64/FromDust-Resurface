@@ -12,7 +12,7 @@
 // cursor on the terrain and the camera follows it as with the stick. Moving the left stick (or
 // WASD) hands control back. An absolute pointer does not work here: the camera keeps
 // re-centering on the cursor, so a still pointer away from the center drags both along.
-#include "generated/default/fromdust_funcs.h"
+#include "fromdust_guest.h"
 #include "fromdust_settings.h"
 
 #include <rex/hid/input_system.h>

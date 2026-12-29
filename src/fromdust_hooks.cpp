@@ -3,7 +3,7 @@
 // Title hooks. See docs/REXGLUE_TRIAL.md for how each one was found.
 
 #define _CRT_SECURE_NO_WARNINGS
-#include "generated/default/fromdust_funcs.h"
+#include "fromdust_guest.h"
 #include "fromdust_settings.h"
 #include "console_rate.h"
 
@@ -222,6 +222,9 @@ void StoreFloat(uint8_t* base, uint32_t address, float f) {
 }
 }  // namespace
 
+std::atomic<bool> g_ui_hidden{false};
+void SetFromdustUiHidden(bool hidden) { g_ui_hidden.store(hidden); }
+
 void SetFromdustAspect(float aspect) {
     g_target_aspect.store(aspect);
 }
@@ -262,7 +265,8 @@ REX_HOOK_RAW(sub_8210B038) {
         // The Flash UI (HUD, menus, subtitles) is drawn with an orthographic 1280x720 projection
         // (m00 = 2/1280, m11 = -2/720, m30 = -1, m31 = 1). It is fitted to a centered 16:9 area.
         if (target > 0 && m33 == 1 && m23 == 0 && std::fabs(m00 * 1280 - 2) < 1e-4f && std::fabs(m11 * 720 + 2) < 1e-4f) {
-            if (target > 16.0f / 9.0f) {
+            if (g_ui_hidden.load()) StoreFloat(base, m + 48, 100);  // m30: far to the right
+            else if (target > 16.0f / 9.0f) {
                 const float scale = (16.0f / 9.0f) / target;
                 StoreFloat(base, m, m00 * scale);
                 StoreFloat(base, m + 48, LoadFloat(base, m + 48) * scale);  // m30

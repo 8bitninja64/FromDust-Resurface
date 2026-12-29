@@ -4,6 +4,7 @@
 #pragma once
 
 #include "fromdust_keys.h"
+#include "fromdust_launcher.h"
 #include "fromdust_saves.h"
 
 #include <rex/app/app.h>
@@ -132,6 +133,7 @@ inline std::string SlotText() {
 inline std::string SwitchText() { return WantedSlot() == Saves().active ? "choose another slot first" : "restarts, save first"; }
 inline void RunSwitch() {
   if (WantedSlot() == Saves().active) return;
+  fromdust_launcher::ForgetWaiting();
   (void)rex::app::SaveSettings();
   rex::app::RequestRestart();
 }
@@ -156,6 +158,7 @@ inline void RunRestore() {
   const SaveView& view = Saves();
   if (view.backups.empty() || !fromdust_saves::AskForRestore(view.active, view.backups[size_t(view.chosen)])) return;
   SetSetting("fromdust.save_slot", std::to_string(view.active));  // not also another slot
+  fromdust_launcher::ForgetWaiting();
   (void)rex::app::SaveSettings();
   rex::app::RequestRestart();
 }
@@ -170,6 +173,13 @@ inline void ResetPad() {
   (void)rex::app::SaveSettings();
 }
 inline std::string NoText() { return ""; }
+
+// --- The launcher
+inline std::string LauncherText() { return fromdust_launcher::Available() ? "save first" : "not here"; }
+inline void RunLauncher() {
+  (void)rex::app::SaveSettings();
+  if (fromdust_launcher::Available() && fromdust_launcher::Open()) rex::app::RequestShutdown(0);
+}
 
 using enum Item::Kind;
 inline constexpr Item kDisplay[] = {
@@ -291,6 +301,7 @@ inline constexpr Item kGame[] = {
      .step = 1,
      .format = "%.0fx"},
     {.label = "Fast forward button", .kind = kList, .setting = "fromdust.fast_forward_button", .choices = kPadButton},
+    {.label = "Open the launcher", .kind = kCommand, .text = LauncherText, .run = RunLauncher},
 };
 inline constexpr Item kCheats[] = {
     {.label = "Last level powers", .kind = kToggle, .setting = "fromdust.all_powers"},

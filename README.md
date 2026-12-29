@@ -15,7 +15,7 @@ No game files or generated code are in this repository. You need your own copy o
   restart.
 - Locked 60 fps by default with the console's game speed, water and lava included (`--gpu.vblank_rate=60` for the original 30
   fps, `240` for a 120 target: about 113 fps in the god view).
-  Needs a CPU with AVX2; `-DFROMDUST_SIM_AVX2=OFF` builds for older CPUs (about 96 fps at 120).
+  Needs a CPU with AVX2.
   Resolution scale 2x holds 60 fps, 3x drops to 30 on an RTX 3070 laptop.
 - Cheat `--fromdust.unlock_all_levels=true` unlocks all 13 maps and 30 challenges; every map
   was loaded and played at 60 fps with it.
@@ -27,7 +27,7 @@ needs Xbox LIVE). It is part of the game's own menus: pick a category ("..." mea
 list goes on), then change a value with A or left/right; B goes back. **F1** opens the same settings in an overlay at any time; Esc, B or F1 closes
 it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open.
 
-Both change the options while the game runs and save them to the config file: frame rate, aspect ratio,
+Both change the options while the game runs and save them to `FromDust.ini`, which the launcher changes too: frame rate, aspect ratio,
 internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, the graphics
 options below, volume,
 speakers, the mouse cursor and its speed, keys and controller buttons, vibration, intro and cinematic
@@ -109,7 +109,7 @@ on and off while playing:
 
 ## Options
 
-Put these on the command line (`--fromdust.fps=120`) or in the config file under `[fromdust]`.
+Put these on the command line (`--fromdust.fps=120`) or in `FromDust.ini` under `[fromdust]`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -168,22 +168,25 @@ On by default, next to any controller:
 
 In the god view the mouse pointer is captured and moves the Breath at screen speed (`fromdust.mouse_sensitivity`, default 1); the camera follows it as with the stick. Moving the stick or WASD takes over, moving the mouse takes it back; menus and overlays free the pointer. `fromdust.mouse_cursor = false` turns this off. Rebind keys in Recomp Settings > Keyboard, or with the `hid.keybind_*` settings in the config file (several keys separated by commas).
 
+## First start
+
+`FromDust.exe` opens the From Dust Launcher. Choose the folder that holds your Xbox 360 package of the game (a
+file with a long number as its name and no extension), and the launcher makes the game's code from it: 3 to 5
+minutes, once. Nothing is downloaded, and your copy is not changed. After that, press Play. Everything stays
+in the program's folder: settings in `FromDust.ini`, saves in `user`.
+
 ## Build and run
 
 ```powershell
 ./tools/build_sdk.ps1                  # once: the patched SDK, into ../_Tools
-rexglue codegen fromdust_manifest.toml # generated/ (git-ignored)
-./build.ps1
-./run.ps1 <run name> scripts/<script>.txt
+./build.ps1                            # the program, without game code
+cd out/build/win-amd64/Release
+./FromDust.exe --prepare --game="<your package>"   # once, and after a change of the setup files
 ```
 
-`build.ps1` uses the patched SDK when it exists and compiles. `run.ps1` starts the game in a
-small window and drives it with a test script; it moves the current save aside first unless
-`FROMDUST_KEEP_PROFILE=1` is set.
+`./run.ps1 <run name> scripts/<script>.txt` starts the game in a small window and drives it with a test script. Every
+run has a user folder of its own, so your saves are safe. It reads the package from the legacy
+checkout next to this one, `../From Dust Recomp/from_Dust`: do not delete that folder.
 
-The game files are read from the legacy checkout next to this one, `../From Dust Recomp`
-(`game/` holds the extracted XEXs for codegen, `from_Dust` the STFS package for running).
-Do not delete that folder. A first-launch setup that builds from the player's own files is
-the next step.
-
-Full history, findings and the SDK patch are in `docs/REXGLUE_TRIAL.md`.
+`tools/package.ps1` makes a release folder. How the launcher, the first setup and the game modules work is in
+`docs/LAUNCHER.md`; the full history, findings and the SDK patches are in `docs/REXGLUE_TRIAL.md`.

@@ -791,3 +791,18 @@ God view of Map 2, RTX 3070 laptop, V-sync off, target 120, 1280x720 window. The
 Checked: each option on Map 2, the blur also on Map 3, a 99 texture pack at twice the size on Maps 2 and 3, both menus, FSR switched
 while running. HDR was checked on an SDR display only: with white and peak at 80 nits Windows shows the same picture as
 without HDR, and higher values brighten lava (Map 10) and leave sand alone (Map 5). Not checked: a real HDR display.
+
+## Launcher, first setup, no game code in the program (2026-12-30)
+
+`docs/LAUNCHER.md` describes how it works now; the commands above that run codegen by hand are history. Findings:
+
+- Codegen reads the executables straight from the STFS package (`game_root` = the package), and its output is the
+  same code as from the extracted files.
+- The modules compiled with Zig 0.17 (clang 22, GNU ABI) work with the SDK's MSVC-ABI DLLs once two classes are
+  dealt with: `IFunctionRegistrar` (its virtual destructor takes two vtable slots in the Itanium ABI, one in
+  Microsoft's: the first run crashed in the registration) and `RecompiledModule` (now made by the program).
+  Guest threads that stop by an SDK exception unwind through the Zig code: closing takes 0.6 to 0.75 s, as before.
+- The SDK reads the name of a module's DLL in the ANSI code page, so a full path with an umlaut in it did not
+  load. The modules are registered relative to the program.
+- Setup time on the test laptop: 65 s for codegen in the worst case, about 2.5 minutes for compiling. Zig's first
+  link builds its own C and C++ runtime for a minute on one core, so it runs beside the compiling.

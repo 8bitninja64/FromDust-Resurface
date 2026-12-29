@@ -6,7 +6,7 @@
 // language; the first word of the reference is the text key, the same in every language. The hook
 // returns its own string, kept in the guest system heap, for that key: the game data and its
 // loaded text stay untouched.
-#include "generated/default/fromdust_funcs.h"
+#include "fromdust_guest.h"
 
 #include <rex/kernel/heap.h>
 #include <rex/kernel/title_runtime.h>

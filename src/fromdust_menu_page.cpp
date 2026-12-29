@@ -13,7 +13,7 @@
 // rows; longer lists scroll. Its Flash events: initSettingsEvent(row, text, ticked),
 // selectSettingsEvent(new, old), displaySettingsEvent(show, title). Setting a row's text also takes
 // its highlight away, and selecting it again only works after the Flash movie has advanced.
-#include "generated/dustai_x360_f/fromdust_funcs.h"
+#include "fromdust_guest.h"
 #include "fromdust_menu_items.h"
 
 #include <rex/app/app.h>

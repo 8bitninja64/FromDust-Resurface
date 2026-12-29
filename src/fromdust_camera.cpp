@@ -20,7 +20,7 @@
 //
 // This file is built into the dustai module. FROMDUST_CAMERA_RAW=1 (tests only) turns it off.
 
-#include "generated/dustai_x360_f/fromdust_funcs.h"
+#include "fromdust_guest.h"
 
 #include <rex/ppc/hook.h>
 #include <rex/settings_registry.h>

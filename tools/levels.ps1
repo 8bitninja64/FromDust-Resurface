@@ -1,7 +1,8 @@
 # Test every story map with the unlock-all cheat: one run per map (runs/lvl<N>), each boots with the
 # current profile, walks the map-screen cursor to map N, loads it and drives the god view.
 param([int[]]$Maps = 1..13, [string]$Prefix = "lvl")
-$env:FROMDUST_KEEP_PROFILE = "1"
+# Same start every run: a copy of the Map 3 save (the cheat unlocks the rest as it loads).
+$env:FROMDUST_PROFILE = (Resolve-Path "$PSScriptRoot/../runs/user-map3-profile/profile").Path
 foreach ($m in $Maps) {
   $name = "$Prefix$m"
   $dir = "$PSScriptRoot/../runs/$name"
@@ -19,10 +20,6 @@ foreach ($m in $Maps) {
               "sleep 1", "shot l078", "hold e", "sleep 2", "release e", "sleep 2", "shot l082", "press l 300",
               "sleep 15", "shot l100", "hold d", "sleep 2", "release d", "sleep 10", "shot l115")
   $lines | Set-Content -Encoding ascii "$dir/script.txt"
-  # Same start every run: the Map 3 save backup (the cheat unlocks the rest as it loads).
-  $live = "$PSScriptRoot/../out/build/win-amd64/Release/user/58410A91/profile"
-  if (Test-Path $live) { Remove-Item -Recurse -Force $live }
-  Copy-Item -Recurse "$PSScriptRoot/../runs/user-map3-profile/profile" $live
   $env:FROMDUST_FPS_LOG = (Resolve-Path $dir).Path + "\fps.txt"
   & "$PSScriptRoot/../run.ps1" $name "$dir/script.txt" "--fromdust.unlock_all_levels=true" | Out-Null
   "map $m done"
