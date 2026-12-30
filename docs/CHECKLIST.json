@@ -1968,6 +1968,17 @@
           "log": "",
           "limits": "No logo or font of the game",
           "by": "claude"
+        },
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "d817c03",
+          "how": "Setup in the launcher with the pictures removed, then the main page and F1 at 1280x720, 960x540, 1600x450 and 640x480",
+          "result": "Logo and key art made from the package and from the extracted folder; launcher and F1 share the look",
+          "log": "",
+          "limits": "No font from the game; controller checks with a virtual controller",
+          "by": "claude"
         }
       ]
     },
