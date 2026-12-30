@@ -2150,6 +2150,17 @@
           "log": "",
           "limits": "started from the command line, not from the launcher",
           "by": "claude"
+        },
+        {
+          "platform": "linux",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "5de958e",
+          "how": "the launcher from the tar.xz in WSL2: choose folder, cancel while compiling, prepare, play, end the game",
+          "result": "cancel leaves no process; setup 6 min 47 s; the game starts and ends without a crash; the launcher is ready again",
+          "log": "",
+          "limits": "launcher input after a game not checked: another window held the focus",
+          "by": "claude"
         }
       ]
     },
@@ -2396,7 +2407,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "5de958e",
+          "how": "release zip over an existing install",
+          "result": "saves, settings and game code unchanged, new program runs",
+          "log": "",
+          "limits": "low disk, rollback and offline not tried",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "P9-NO-ASSETS",

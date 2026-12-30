@@ -5,5 +5,5 @@
 |---|---|---|---|
 | any | implemented | 3 | 2026-12-30 HUB-CONTRACT |
 | linux | runtime | 2 | 2026-12-30 HUB-FIRST-RUN |
-| windows | runtime | 12 | 2026-12-30 HUB-CLI |
+| windows | runtime | 13 | 2026-12-30 HUB-CLI |
 <!-- checklist:end -->
