@@ -25,7 +25,7 @@ during the trial; "main" in it means the XenonRecomp build. Dates: 2026-12-17/18
 ## SDK
 
 - Version: **ReXGlue SDK v0.15.0** (latest release, 2026-12-13), prebuilt in
-  `D:\Game_Projects\Recomps\_Tools\rexglue-sdk-0.15.0`; source for reading at
+  `../_Tools/rexglue-sdk-0.15.0`; source for reading at
   `_Tools\rexglue-sdk-src` (tag v0.15.0, commit 0a5135f). No newer version was needed.
 - Licences: SDK libraries BSD-3-Clause (runtime derived from Xenia, BSD); the `rexglue` CLI
   itself is GPL-2.0-or-later (it links binutils' ppc-dis). Generated code is ours.
