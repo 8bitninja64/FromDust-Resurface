@@ -2093,6 +2093,17 @@
           "log": "",
           "limits": "a real update needs a public repository with a release",
           "by": "claude"
+        },
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "1b5b889",
+          "how": "public release v0.1.0; the launcher of a test copy whose program was changed to report 0.0.9",
+          "result": "finds v0.1.0, installs and checks 748 files, program equals the released one, user folder unchanged",
+          "log": "",
+          "limits": "Linux and the return to the older version not tried",
+          "by": "claude"
         }
       ]
     },
