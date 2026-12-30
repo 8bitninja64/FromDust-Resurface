@@ -361,8 +361,7 @@ class RecompMenu final : public rex::ui::DialogBase {
     }
     if (ImGui::Button("Quit game", ImVec2(-1, 0))) ImGui::OpenPopup("Quit From Dust?###quit");
     const bool down = ImGui::IsItemFocused() && !busy_ &&
-                      (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) ||
-                       ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown));
+                      (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown));
     if (BeginStep("Open the launcher?###launcher")) {
       if (Confirm(launcher_failed_ ? "The launcher could not be opened." : "This closes the game.", "Open the launcher", u)) {
         (void)rex::app::SaveSettings();
@@ -626,6 +625,14 @@ class RecompMenu final : public rex::ui::DialogBase {
     uint32_t down = 0;
     for (size_t i = 0; i < std::size(kMap); ++i)
       if (SDL_GetGamepadButton(pad_, kMap[i].button)) down |= 1u << i;
+    // The left stick as the D pad (ImGui itself only scrolls with it): one direction at a time, let go a little later
+    // than taken so that it does not flicker.
+    const int lx = SDL_GetGamepadAxis(pad_, SDL_GAMEPAD_AXIS_LEFTX), ly = SDL_GetGamepadAxis(pad_, SDL_GAMEPAD_AXIS_LEFTY);
+    const int tilt = std::max(std::abs(lx), std::abs(ly));
+    if (tilt < (stick_ ? 12000 : 16000)) stick_ = 0;
+    else if (std::abs(ly) > std::abs(lx)) stick_ = ly < 0 ? 1u : 2u;  // the first four of kMap
+    else stick_ = lx < 0 ? 4u : 8u;
+    down |= stick_;
     held_ &= down;  // a button held since the menu opened counts after its release
     for (size_t i = 0; i < std::size(kMap); ++i) {
       const bool now = (down & ~held_) >> i & 1;
@@ -633,26 +640,18 @@ class RecompMenu final : public rex::ui::DialogBase {
     }
     pressed_ = down & ~held_ & ~sent_;
     sent_ = down & ~held_;
-    // Left stick as the D pad.
-    const float lx = SDL_GetGamepadAxis(pad_, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
-    const float ly = SDL_GetGamepadAxis(pad_, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
-    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickLeft, lx < -0.3f, std::max(0.0f, -lx));
-    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickRight, lx > 0.3f, std::max(0.0f, lx));
-    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickUp, ly < -0.3f, std::max(0.0f, -ly));
-    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickDown, ly > 0.3f, std::max(0.0f, ly));
   }
 
   void ReleasePadKeys(ImGuiIO& io) {
     static constexpr ImGuiKey kKeys[] = {
         ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight,
         ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp,
-        ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_GamepadStart, ImGuiKey_GamepadBack,
-        ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, ImGuiKey_GamepadLStickUp,
-        ImGuiKey_GamepadLStickDown};
+        ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_GamepadStart, ImGuiKey_GamepadBack};
     for (ImGuiKey key : kKeys) io.AddKeyEvent(key, false);
     sent_ = 0;
   }
 
+  uint32_t stick_ = 0;  // the D pad button that the left stick stands for
   bool first_ = false;
   bool close_ = false;
   int64_t shown_ = 0;

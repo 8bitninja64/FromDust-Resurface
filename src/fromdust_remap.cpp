@@ -329,6 +329,10 @@ void TestPad() {
     const char* name = SDL_GetGamepadStringForButton(SDL_GamepadButton(i));
     SDL_SetJoystickVirtualButton(joystick, i, name && has(name));
   }
+  // "stickup" and so on: the left stick, three quarters of the way.
+  const auto stick = [&](const char* less, const char* more) { return Sint16(has(less) ? -24000 : has(more) ? 24000 : 0); };
+  SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX, stick("stickleft", "stickright"));
+  SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, stick("stickup", "stickdown"));
   SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, has("lefttrigger") ? 32767 : -32768);
   SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, has("righttrigger") ? 32767 : -32768);
 }
