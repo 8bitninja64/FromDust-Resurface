@@ -45,7 +45,7 @@ the launcher ALSA and fontconfig (`libasound2t64 libfontconfig1` on Ubuntu and D
 Known limits:
 
 - Nobody has reported a full playthrough from the first map to the end yet.
-- The Linux version is new. It was tested with a software renderer only, which leaves holes in rocks and people; the same
+- The Linux version is experimental. It was tested with a software renderer only, which leaves holes in rocks and people; the same
   renderer on NVIDIA and Intel cards in Windows does not. Speed and AMD drivers are the open question: reports are welcome.
 - Upscaling (FSR), HDR and texture packs are Windows only for now.
 - Other versions of From Dust (PC, PlayStation 3) cannot be used.
