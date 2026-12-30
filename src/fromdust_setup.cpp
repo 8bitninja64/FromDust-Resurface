@@ -8,11 +8,21 @@
 #include "fromdust_code.h"
 #include "fromdust_launcher_art.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -37,7 +47,7 @@ std::string Utf8(const fs::path& path) {
   const std::u8string text = path.generic_u8string();
   return std::string(text.begin(), text.end());
 }
-std::wstring Wide(const std::string& text) { return fs::path(std::u8string(text.begin(), text.end())).wstring(); }
+fs::path Path(const std::string& text) { return std::u8string(text.begin(), text.end()); }
 
 // --- What the launcher reads
 
@@ -63,6 +73,32 @@ int WrongInput(const std::string& text) {
 
 // --- Programs
 
+void SetVariable(const char* name, const fs::path& value) {
+#ifdef _WIN32
+  SetEnvironmentVariableW(fs::path(name).c_str(), value.c_str());
+#else
+  setenv(name, value.c_str(), 1);
+#endif
+}
+
+// Hands a program's output on, one line at a time.
+struct Lines {
+  const std::function<void(const std::string&)>& line;
+  std::string pending;
+  void Add(const char* data, size_t size) {
+    pending.append(data, size);
+    for (size_t end; (end = pending.find('\n')) != std::string::npos; pending.erase(0, end + 1)) {
+      std::string text = pending.substr(0, end);
+      if (!text.empty() && text.back() == '\r') text.pop_back();
+      line(text);
+    }
+  }
+  void End() {
+    if (!pending.empty()) line(pending);
+  }
+};
+
+#ifdef _WIN32
 struct Handle {
   HANDLE value = nullptr;
   Handle() = default;
@@ -106,7 +142,7 @@ std::wstring Quoted(const std::wstring& argument) {
 int Run(const fs::path& program, const std::vector<std::string>& arguments, const fs::path& folder,
         const std::function<void(const std::string&)>& line, const fs::path& input = {}) {
   std::wstring command = Quoted(program.wstring());
-  for (const std::string& argument : arguments) command += L" " + Quoted(Wide(argument));
+  for (const std::string& argument : arguments) command += L" " + Quoted(Path(argument).wstring());
 
   SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
   Handle read, write;
@@ -143,23 +179,53 @@ int Run(const fs::path& program, const std::vector<std::string>& arguments, cons
   AssignProcessToJobObject(Job(), process.hProcess);
   ResumeThread(process.hThread);
 
-  std::string pending;
+  Lines lines{line, {}};
   std::array<char, 4096> buffer;
   DWORD got = 0;
-  while (ReadFile(read.value, buffer.data(), DWORD(buffer.size()), &got, nullptr) && got) {
-    pending.append(buffer.data(), got);
-    for (size_t end; (end = pending.find('\n')) != std::string::npos; pending.erase(0, end + 1)) {
-      std::string text = pending.substr(0, end);
-      if (!text.empty() && text.back() == '\r') text.pop_back();
-      line(text);
-    }
-  }
-  if (!pending.empty()) line(pending);
+  while (ReadFile(read.value, buffer.data(), DWORD(buffer.size()), &got, nullptr) && got) lines.Add(buffer.data(), got);
+  lines.End();
   WaitForSingleObject(process.hProcess, INFINITE);
   DWORD code = 1;
   GetExitCodeProcess(process.hProcess, &code);
   return int(code);
 }
+#else
+// The programs stay in this one's process group, which the launcher ends when the player cancels.
+int Run(const fs::path& program, const std::vector<std::string>& arguments, const fs::path& folder,
+        const std::function<void(const std::string&)>& line, const fs::path& input = {}) {
+  std::vector<char*> list = {const_cast<char*>(program.c_str())};
+  for (const std::string& argument : arguments) list.push_back(const_cast<char*>(argument.c_str()));
+  list.push_back(nullptr);
+  const int in = open(input.empty() ? "/dev/null" : input.c_str(), O_RDONLY | O_CLOEXEC);
+  int ends[2];
+  if (in < 0 || pipe2(ends, O_CLOEXEC) != 0) {
+    if (in >= 0) close(in);
+    return -1;
+  }
+  const pid_t child = fork();
+  if (child == 0) {
+    dup2(in, 0);
+    dup2(ends[1], 1);
+    dup2(ends[1], 2);
+    setpriority(PRIO_PROCESS, 0, 10);
+    if (chdir(folder.c_str()) == 0) execvp(list[0], list.data());
+    _exit(127);
+  }
+  close(in);
+  close(ends[1]);
+  Lines lines{line, {}};
+  std::array<char, 4096> buffer;
+  for (ssize_t got; child > 0 && ((got = read(ends[0], buffer.data(), buffer.size())) > 0 || (got < 0 && errno == EINTR));)
+    if (got > 0) lines.Add(buffer.data(), size_t(got));
+  close(ends[0]);
+  lines.End();
+  if (child < 0) return -1;
+  int status = 0;
+  while (waitpid(child, &status, 0) < 0)
+    if (errno != EINTR) return -1;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+#endif
 
 // --- The player's copy
 
@@ -199,9 +265,17 @@ std::string Digest(const std::string& code) {
 
 // Each compiler needs up to about 1.2 GB; one more than there is room for makes the PC swap.
 unsigned Jobs() {
+  uint64_t free_memory = 0;
+#ifdef _WIN32
   MEMORYSTATUSEX memory{sizeof(memory)};
   GlobalMemoryStatusEx(&memory);
-  const auto room = unsigned(memory.ullAvailPhys / (1200ull << 20));
+  free_memory = memory.ullAvailPhys;
+#else
+  std::ifstream file("/proc/meminfo");
+  for (std::string text; std::getline(file, text);)
+    if (unsigned long long kilobytes; std::sscanf(text.c_str(), "MemAvailable: %llu", &kilobytes) == 1) free_memory = kilobytes << 10;
+#endif
+  const auto room = unsigned(free_memory / (1200ull << 20));
   const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
   return std::clamp(std::min(cores > 4 ? cores - 1 : cores, room), 1u, 32u);
 }
@@ -212,7 +286,18 @@ struct Task {
   uintmax_t size;
 };
 
+#ifdef _WIN32
 const std::vector<std::string> kTarget = {"-target", "x86_64-windows-gnu"};
+constexpr const char* kZig = "zig.exe";
+constexpr const char* kZigArchive = "zig.zip";
+constexpr const char* kTranslator = "rexglue.exe";
+#else
+// An old glibc, so that the modules run wherever the program does.
+const std::vector<std::string> kTarget = {"-target", "x86_64-linux-gnu.2.31", "-fPIC", "-fvisibility=hidden"};
+constexpr const char* kZig = "zig";
+constexpr const char* kZigArchive = "zig.tar.xz";
+constexpr const char* kTranslator = "rexglue";
+#endif
 
 std::vector<std::string> CompileArguments(const Module& module, const std::string& setup) {
   std::vector<std::string> arguments = {"c++"};
@@ -235,7 +320,9 @@ fs::path FindGame(const fs::path& chosen) {
   if (chosen.empty()) return {};
   if (fs::is_regular_file(chosen, ec)) {
     if (IsPackage(chosen)) return chosen;
-    return _wcsicmp(chosen.filename().c_str(), L"default.xex") == 0 ? FindGame(chosen.parent_path()) : fs::path();
+    std::string name = Utf8(chosen.filename());
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return name == "default.xex" ? FindGame(chosen.parent_path()) : fs::path();
   }
   if (fs::is_regular_file(chosen / "Default.xex", ec) && fs::is_regular_file(chosen / "AInative/bin/dll/dustai.x360.f.xex", ec))
     return chosen;
@@ -253,7 +340,7 @@ fs::path FindGame(const fs::path& chosen) {
 fs::path RememberedGame() {
   const std::string text = Read(fromdust_code::DataFolder() / "game.txt");
   const std::string line = text.substr(0, text.find_first_of("\r\n"));
-  return line.empty() ? fs::path() : FindGame(Wide(line));
+  return line.empty() ? fs::path() : FindGame(Path(line));
 }
 void RememberGame(const fs::path& game) {
   std::error_code ec;
@@ -268,7 +355,7 @@ void RemoveWork(const fs::path& work) {
     std::error_code ec;
     fs::remove_all(work, ec);
     if (!ec) return;
-    Sleep(250);
+    std::this_thread::sleep_for(std::chrono::milliseconds(250));
   }
 }
 }  // namespace
@@ -304,26 +391,34 @@ int Prepare(const fs::path& chosen) {
   };
 
   // 1. Zig, kept packed in the release: 20000 small files that only this needs.
-  const fs::path zig = work / "zig" / "zig.exe";
+  const fs::path zig = work / "zig" / kZig;
   if (!fs::is_regular_file(work / "zig" / "unpacked", ec)) {
     Progress(0.01, "Unpacking the compiler");
     fs::remove_all(work / "zig", ec);
     fs::create_directories(work / "zig", ec);
+#ifdef _WIN32
     std::array<wchar_t, MAX_PATH> system{};
     GetSystemDirectoryW(system.data(), UINT(system.size()));
+    const fs::path tar = fs::path(system.data()) / "tar.exe";
+    const std::string unpack = "-xf";
+#else
+    const fs::path tar = "tar";  // every system has it, and xz
+    const std::string unpack = "-xJf";
+#endif
     // From standard input, so that tar never sees a path with letters it cannot read.
-    if (Run(fs::path(system.data()) / "tar.exe", {"-xf", "-", "--strip-components", "1"}, work / "zig", keep_errors,
-            setup / "zig.zip") != 0 ||
+    if (Run(tar, {unpack, "-", "--strip-components", "1"}, work / "zig", keep_errors, setup / kZigArchive) != 0 ||
         !fs::is_regular_file(zig, ec))
       return Fail("the compiler could not be unpacked.\n" + last_error);
     Write(work / "zig" / "unpacked", "");
   }
-  SetEnvironmentVariableW(L"ZIG_GLOBAL_CACHE_DIR", (work / "cache").c_str());
-  SetEnvironmentVariableW(L"ZIG_LOCAL_CACHE_DIR", (work / "cache").c_str());
-  // rexglue.exe uses the program's own SDK libraries.
-  std::wstring path(32768, L'\0');
-  path.resize(GetEnvironmentVariableW(L"PATH", path.data(), DWORD(path.size())));
-  SetEnvironmentVariableW(L"PATH", (fromdust_code::GameFolder().wstring() + L";" + path).c_str());
+  SetVariable("ZIG_GLOBAL_CACHE_DIR", work / "cache");
+  SetVariable("ZIG_LOCAL_CACHE_DIR", work / "cache");
+  // rexglue uses the program's own SDK libraries.
+#ifdef _WIN32
+  SetVariable("PATH", fs::path(fromdust_code::GameFolder()) += L";" + fromdust_code::EnvironmentPath("PATH").wstring());
+#else
+  SetVariable("LD_LIBRARY_PATH", fromdust_code::GameFolder());
+#endif
 
   // 2. The game's code as C++.
   constexpr double kTranslate = 0.06, kCompile = 0.20, kLink = 0.95;
@@ -338,7 +433,7 @@ int Prepare(const fs::path& chosen) {
   size_t translated = 0;
   last_error.clear();
   const size_t count = fromdust_code::Modules().size();
-  const int codegen = Run(setup / "rexglue.exe", {"codegen", "fromdust_manifest.toml"}, work, [&](const std::string& text) {
+  const int codegen = Run(setup / kTranslator, {"codegen", "fromdust_manifest.toml"}, work, [&](const std::string& text) {
     if (text.find("  done ") != std::string::npos && text.find(".xex") != std::string::npos)
       Progress(kTranslate + (kCompile - kTranslate) * double(++translated) / double(count), "Translating the game code");
     keep_errors(text);
@@ -393,7 +488,7 @@ int Prepare(const fs::path& chosen) {
   Progress(kCompile, "Compiling the game code");
   std::atomic<uintmax_t> compiled{0};
   // The first link builds Zig's own C and C++ runtime, a minute on one core: done beside the compiling.
-  Write(work / "runtime.cpp", "extern \"C\" __declspec(dllexport) int Runtime() { return 0; }\n");
+  Write(work / "runtime.cpp", "#include <string>\nextern \"C\" __attribute__((visibility(\"default\"))) int Runtime(const char* p) { return int(std::string(p).size()); }\n");
   std::thread runtime([&] {
     std::vector<std::string> arguments = {"c++"};
     arguments.insert(arguments.end(), kTarget.begin(), kTarget.end());
@@ -420,30 +515,37 @@ int Prepare(const fs::path& chosen) {
   runtime.join();
   if (!done) return Fail("the game code could not be compiled.\n" + last_error);
 
-  // 4. Link, against import libraries made from the exports of the SDK's libraries.
+  // 4. Link: on Windows against import libraries made from the exports of the SDK's libraries, on Linux
+  // against the libraries themselves.
   Progress(kLink, "Finishing the game code");
   constexpr const char* kLibraries[] = {"rexkernel", "rexppc", "rexbase"};
+#ifdef _WIN32
   const bool libraries = all(std::size(kLibraries), [&](size_t at, std::string& output) {
     const std::string name = kLibraries[at];
     return Run(zig, {"dlltool", "-m", "i386:x86-64", "-d", setup_text + "/module/" + name + ".def", "-l", "obj/lib" + name + ".a"},
                work, collect(output)) == 0;
   });
+  const std::string library_folder = "obj/lib", library_end = ".a";
+#else
+  const bool libraries = true;
+  const std::string library_folder = Utf8(fromdust_code::GameFolder()) + "/lib", library_end = ".so";
+#endif
   fs::create_directories(work / "dll", ec);
   const bool linked = libraries && all(count, [&](size_t at, std::string& output) {
     const Module& module = fromdust_code::Modules()[at];
     std::vector<std::string> arguments = {"c++"};
     arguments.insert(arguments.end(), kTarget.begin(), kTarget.end());
-    arguments.insert(arguments.end(), {"-shared", "-s", "-o", std::string("dll/") + module.library + ".dll"});
+    arguments.insert(arguments.end(), {"-shared", "-s", "-o", "dll/" + Utf8(fromdust_code::ModuleFile(module).filename())});
     for (const Task& task : sources)
       if (task.module == &module) arguments.push_back(task.object);
-    for (const char* name : kLibraries) arguments.push_back(std::string("obj/lib") + name + ".a");
+    for (const char* name : kLibraries) arguments.push_back(library_folder + name + library_end);
     return Run(zig, arguments, work, collect(output)) == 0;
   });
   if (!linked) return Fail("the game code could not be linked.\n" + last_error);
   for (const Module& module : fromdust_code::Modules()) {
-    const std::string name = std::string(module.library) + ".dll";
-    fs::rename(work / "dll" / name, code / name, ec);
-    if (ec) return Fail("cannot write " + name + ". Close the game and try again.");
+    const fs::path file = fromdust_code::ModuleFile(module);
+    fs::rename(work / "dll" / file.filename(), file, ec);
+    if (ec) return Fail("cannot write " + Utf8(file.filename()) + ". Close the game and try again.");
   }
   if (!Write(code / "ready.txt", id + "\n")) return Fail("cannot write to " + Utf8(code));
   RememberGame(game);

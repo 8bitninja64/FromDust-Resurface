@@ -1,19 +1,20 @@
 // The launcher's background and logo, and the logo in the F1 menu, made on the player's PC from the
 // player's own copy: no picture of the game is in a release. Both are textures in the game's largest
 // archive: the key art (the wave and the drummer) and the sheet of symbols with the logo. They are saved
-// to <data folder>/launcher as background.jpg and logo.png (recomp-hub.toml, [artwork.prepared]).
+// to <data folder>/launcher as background.png and logo.png (recomp-hub.toml, [artwork.prepared]).
 #include "fromdust_launcher_art.h"
 
 #include "fromdust_code.h"
 
 #include <rex/filesystem/file_system_factory.h>
 #include <rex/filesystem/stfs.h>
+#include <rex/platform/dynlib.h>
 
-#include <windows.h>
-#include <wincodec.h>
+#include <SDL3/SDL_surface.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -55,9 +56,10 @@ struct Picture {
 rex::filesystem::IFileSystemFactory* Files() {
   using rex::filesystem::IFileSystemFactory;
   if (IFileSystemFactory* files = REX_FILES()) return files;
-  const HMODULE library = LoadLibraryExW((fromdust_code::GameFolder() / "rexfilesystem.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-  const auto create =
-      library ? reinterpret_cast<rex::CreateInterfaceFn>(GetProcAddress(library, rex::kCreateInterfaceSymbol)) : nullptr;
+  static rex::platform::DynamicLibrary library;  // stays loaded
+  const auto create = library.LoadNamed("rexfilesystem", rex::platform::SymbolResolution::kImmediate)
+                          ? library.GetSymbol<rex::CreateInterfaceFn>(rex::kCreateInterfaceSymbol)
+                          : nullptr;
   const rex::InterfaceType type = IFileSystemFactory::kInterface;
   return create ? static_cast<IFileSystemFactory*>(create(std::string(type.name).c_str(), type.version)) : nullptr;
 }
@@ -155,48 +157,54 @@ Picture Trimmed(const Picture& picture) {
   return cut;
 }
 
-template <typename T>
-struct Com {
-  T* it = nullptr;
-  ~Com() {
-    if (it) it->Release();
-  }
-  T* operator->() const { return it; }
-};
+// Enlarged with a cubic filter (Catmull-Rom), which keeps the painting sharp.
+Picture Scaled(const Picture& from, int width, int height) {
+  if (!from.width) return {};
+  struct Tap {
+    int at[4];
+    float weight[4];
+  };
+  const auto taps = [](int size, int count) {
+    std::vector<Tap> all(count);
+    for (int i = 0; i < count; ++i) {
+      const float center = (float(i) + 0.5f) * float(size) / float(count) - 0.5f;
+      const int first = int(std::floor(center));
+      const float t = center - float(first);
+      const float weight[4] = {((-t + 2) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((-3 * t + 4) * t + 1) * t / 2, (t - 1) * t * t / 2};
+      for (int k = 0; k < 4; ++k) all[i].at[k] = std::clamp(first - 1 + k, 0, size - 1), all[i].weight[k] = weight[k];
+    }
+    return all;
+  };
+  const std::vector<Tap> across = taps(from.width, width), down = taps(from.height, height);
+  std::vector<float> rows(size_t(width) * from.height * 4);
+  for (int y = 0; y < from.height; ++y)
+    for (int x = 0; x < width; ++x)
+      for (int c = 0; c < 4; ++c)
+        for (int k = 0; k < 4; ++k)
+          rows[size_t(y * width + x) * 4 + c] += across[x].weight[k] * from.pixels[size_t(y * from.width + across[x].at[k]) * 4 + c];
+  Picture to{width, height, std::vector<uint8_t>(size_t(width) * height * 4)};
+  for (int y = 0; y < height; ++y)
+    for (int x = 0; x < width; ++x)
+      for (int c = 0; c < 4; ++c) {
+        float sum = 0.5f;
+        for (int k = 0; k < 4; ++k) sum += down[y].weight[k] * rows[size_t(down[y].at[k] * width + x) * 4 + c];
+        to.pixels[size_t(y * width + x) * 4 + c] = uint8_t(std::clamp(sum, 0.0f, 255.0f));
+      }
+  return to;
+}
 
-// As PNG, or as JPEG scaled to `width` x `height`. Written beside the target first, so that a stopped
-// setup leaves no half picture.
-bool Save(const Picture& picture, const fs::path& path, bool jpeg, int width, int height) {
+// Written beside the target first, so that a stopped setup leaves no half picture.
+bool Save(const Picture& picture, const fs::path& path, bool alpha) {
   if (!picture.width) return false;
-  const fs::path part = path.wstring() + L".part";
+  const fs::path part = fs::path(path) += ".part";
+  SDL_Surface* surface =
+      SDL_CreateSurfaceFrom(picture.width, picture.height, alpha ? SDL_PIXELFORMAT_BGRA32 : SDL_PIXELFORMAT_BGRX32,
+                            const_cast<uint8_t*>(picture.pixels.data()), picture.width * 4);
+  const std::u8string name = part.u8string();
+  const bool saved = surface && SDL_SavePNG(surface, reinterpret_cast<const char*>(name.c_str()));
+  SDL_DestroySurface(surface);
+  if (!saved) return false;
   std::error_code ec;
-  {
-    Com<IWICImagingFactory> factory;
-    Com<IWICStream> stream;
-    Com<IWICBitmap> bitmap;
-    Com<IWICBitmapScaler> scaler;
-    Com<IWICFormatConverter> converter;
-    Com<IWICBitmapEncoder> encoder;
-    Com<IWICBitmapFrameEncode> frame;
-    WICPixelFormatGUID format = jpeg ? GUID_WICPixelFormat24bppBGR : GUID_WICPixelFormat32bppBGRA;
-    const bool ok =
-        SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory.it))) &&
-        SUCCEEDED(factory->CreateBitmapFromMemory(UINT(picture.width), UINT(picture.height), GUID_WICPixelFormat32bppBGRA,
-                                                  UINT(picture.width) * 4, UINT(picture.pixels.size()),
-                                                  const_cast<BYTE*>(picture.pixels.data()), &bitmap.it)) &&
-        SUCCEEDED(factory->CreateBitmapScaler(&scaler.it)) &&
-        SUCCEEDED(scaler->Initialize(bitmap.it, UINT(width), UINT(height), WICBitmapInterpolationModeCubic)) &&
-        SUCCEEDED(factory->CreateFormatConverter(&converter.it)) &&
-        SUCCEEDED(converter->Initialize(scaler.it, format, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(factory->CreateStream(&stream.it)) &&
-        SUCCEEDED(stream->InitializeFromFilename(part.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(factory->CreateEncoder(jpeg ? GUID_ContainerFormatJpeg : GUID_ContainerFormatPng, nullptr, &encoder.it)) &&
-        SUCCEEDED(encoder->Initialize(stream.it, WICBitmapEncoderNoCache)) &&
-        SUCCEEDED(encoder->CreateNewFrame(&frame.it, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
-        SUCCEEDED(frame->SetSize(UINT(width), UINT(height))) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
-        SUCCEEDED(frame->WriteSource(converter.it, nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
-    if (!ok) return false;
-  }
   fs::rename(part, path, ec);
   return !ec;
 }
@@ -206,18 +214,13 @@ bool Save(const Picture& picture, const fs::path& path, bool jpeg, int width, in
 fs::path Folder() { return fromdust_code::DataFolder() / "launcher"; }
 
 bool Make(const fs::path& game) {
-  const fs::path logo = Folder() / "logo.png", background = Folder() / "background.jpg";
+  const fs::path logo = Folder() / "logo.png", background = Folder() / "background.png";
   std::error_code ec;
-  // The logo is written last. Without it, background.jpg is the title screen that older builds took.
   if (fs::exists(logo, ec) && fs::exists(background, ec)) return true;
   if (game.empty()) return false;
   fs::create_directories(Folder(), ec);
-  const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-  const Picture letters = Trimmed(Cut(game, kSymbols, kLogo));
-  const bool made = Save(Cut(game, kKeyArt, kBackground), background, true, kBackgroundWidth, kBackgroundHeight) &&
-                    Save(letters, logo, false, letters.width, letters.height);
-  if (com) CoUninitialize();
-  return made;
+  const Picture painting = Scaled(Cut(game, kKeyArt, kBackground), kBackgroundWidth, kBackgroundHeight);
+  return Save(painting, background, false) && Save(Trimmed(Cut(game, kSymbols, kLogo)), logo, true);
 }
 
 }  // namespace fromdust_art

@@ -34,6 +34,10 @@ add_executable(fromdust WIN32
   src/fromdust_cheats.cpp)
 set_target_properties(fromdust PROPERTIES OUTPUT_NAME FromDust)
 target_include_directories(fromdust PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_definitions(fromdust PRIVATE FROMDUST_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(fromdust PRIVATE FROMDUST_VERSION="${PROJECT_VERSION}" $<$<BOOL:${WIN32}>:_CRT_SECURE_NO_WARNINGS>)
 target_link_libraries(fromdust PRIVATE rex::sdk SDL3::SDL3)
 rexglue_configure_target(fromdust)
+if (UNIX AND NOT APPLE)
+  # The game modules look this one up in the program (src/module/module_glue.cpp).
+  target_link_options(fromdust PRIVATE "-Wl,--export-dynamic-symbol=FromdustBindLinks")
+endif ()

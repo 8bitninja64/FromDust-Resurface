@@ -1,24 +1,53 @@
-# From Dust PC (ReXGlue)
+# FromDust-Resurface
 
-A static recompilation of the Xbox Live Arcade release of From Dust (title 58410A91) to native
-Windows x86-64, built on the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) v0.15.0 with
-three SDK patches (`patches/`).
+From Dust (Xbox Live Arcade, 2011) as a native program for Windows and Linux, made by static recompilation with the
+[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). High resolution, 60 fps and more, ultrawide, mouse and keyboard,
+save slots and a settings menu inside the game.
 
-No game files or generated code are in this repository. You need your own copy of the game.
+**You need your own copy of the game** for Xbox 360 (title 58410A91). No game files, no game code and no pictures of the
+game are in this repository or in a release: the first start makes them from your copy, on your PC.
+
+## What you need
+
+| | Windows | Linux |
+| --- | --- | --- |
+| System | Windows 10 or 11, 64-bit | x86-64 with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39, SteamOS 3.7 or newer) |
+| CPU | with AVX2 (Intel Haswell 2013, AMD Excavator 2015, or newer) | the same |
+| Graphics | Direct3D 12 | Vulkan, with a current driver |
+| Memory | 8 GB | 8 GB |
+| Disk | 600 MB, and 1.5 GB more during the first setup | the same |
+
+## Install
+
+1. Download `FromDust-windows-x64.zip` or `FromDust-linux-x64.tar.xz` from the
+   [releases](https://github.com/8bitninja64/FromDust-Resurface/releases) and unpack it into a folder of its own, not into
+   Program Files.
+2. Start `FromDust.exe` (Linux: `FromDust`). The From Dust Launcher opens.
+3. Choose the folder that holds your copy: the Xbox 360 package (a file with a long number as its name and no extension,
+   about 1.2 GB), or a folder with the extracted game.
+4. The launcher makes the game's code from it: 3 to 5 minutes, once. Nothing is downloaded, and your copy is not changed.
+5. Play.
+
+Everything stays in the program's folder: settings in `FromDust.ini`, saves in `user`. The launcher can update the program;
+your settings and saves stay.
+
+**Windows** may warn about an unknown publisher, because the program is not signed: More info > Run anyway.
+**Linux**: unpack with `tar -xf FromDust-linux-x64.tar.xz`. The first setup uses the system's `tar` and `xz`.
+**Steam Deck**: do the first setup in Desktop Mode, then add `FromDust` to Steam as a non-Steam game.
 
 ## Status
 
-- All 7 XEX images recompile and load; the game runs from the player's STFS package directly.
-- Title, menus, cinematics and the god view render correctly (checked against Xenia Canary and
-  the PC release).
-- Played by hand through Maps 1 and 2 into Map 3; saving and "Resume the story" work after a
-  restart.
-- Locked 60 fps by default with the console's game speed, water and lava included (`--gpu.vblank_rate=60` for the original 30
-  fps, `240` for a 120 target: about 113 fps in the god view).
-  Needs a CPU with AVX2.
-  Resolution scale 2x holds 60 fps, 3x drops to 30 on an RTX 3070 laptop.
-- Cheat `--fromdust.unlock_all_levels=true` unlocks all 13 maps and 30 challenges; every map
-  was loaded and played at 60 fps with it.
+- The whole game runs: title, menus, cinematics and all 13 maps. Checked against the console's picture in an emulator.
+- 60 fps by default with the console's game speed, water and lava included; 30 to 240 can be chosen (about 113 fps is
+  reached at 120 on an RTX 3070 laptop). Resolution 2x holds 60 fps there.
+
+Known limits:
+
+- Nobody has reported a full playthrough from the first map to the end yet.
+- The Linux version is new. It was tested without a real graphics card, so speed and drivers are the open question:
+  reports are welcome.
+- Upscaling (FSR), HDR and texture packs are Windows only for now.
+- Other versions of From Dust (PC, PlayStation 3) cannot be used.
 
 ## Recomp Settings menu
 
@@ -37,7 +66,7 @@ skipping, fast forward speed, its controller button, save slots and backups, and
 
 ## Graphics
 
-Recomp Settings > **Graphics**. The defaults are the original picture.
+Recomp Settings > **Graphics**. FSR, HDR and texture packs are in the Windows version only. The defaults are the original picture.
 
 - **Camera distance** and **Field of view**: see more of the land in the god view. The global view (RB) stays as it is.
 - **Shadow quality** (after a restart): High has twice the detail. Shadows already get sharper with the
@@ -91,7 +120,7 @@ wheel; the game's own button pictures always show the original buttons.
 
 ## Surround sound
 
-The game mixes 5.1, and plays it when the Windows output device is set to 5.1 or more; otherwise it is mixed down to stereo.
+The game mixes 5.1, and plays it when the output device of the system is set to 5.1 or more; otherwise it is mixed down to stereo.
 Recomp Settings > **Audio** shows which is in use and has the levels of the center (voice), the rear speakers
 and the subwoofer. The game leaves the subwoofer channel empty in play, so this build feeds it the bass
 below 90 Hz of the other channels; 0% is the original mix.
@@ -172,13 +201,6 @@ On by default, next to any controller:
 
 In the god view the mouse pointer is captured and moves the Breath at screen speed (`fromdust.mouse_sensitivity`, default 1); the camera follows it as with the stick. Moving the stick or WASD takes over, moving the mouse takes it back; menus and overlays free the pointer. `fromdust.mouse_cursor = false` turns this off. Rebind keys in Recomp Settings > Keyboard, or with the `hid.keybind_*` settings in the config file (several keys separated by commas).
 
-## First start
-
-`FromDust.exe` opens the From Dust Launcher. Choose the folder that holds your Xbox 360 package of the game (a
-file with a long number as its name and no extension), and the launcher makes the game's code from it: 3 to 5
-minutes, once. Nothing is downloaded, and your copy is not changed. After that, press Play. Everything stays
-in the program's folder: settings in `FromDust.ini`, saves in `user`.
-
 ## Build and run
 
 ```powershell
@@ -192,5 +214,19 @@ cd out/build/win-amd64/Release
 run has a user folder of its own, so your saves are safe. It reads the package from the legacy
 checkout next to this one, `../From Dust Recomp/from_Dust`: do not delete that folder.
 
-`tools/package.ps1` makes a release folder. How the launcher, the first setup and the game modules work is in
+The Linux version is built in a container (podman or docker), from the same SDK source folder that `tools/build_sdk.ps1` has patched:
+
+```bash
+tools/build_linux.sh ../_Tools/rexglue-sdk-src
+tools/package_linux.sh
+```
+
+`tools/package.ps1 -Zip` makes the Windows release. How the launcher, the first setup and the game modules work is in
 `docs/LAUNCHER.md`; the full history, findings and the SDK patches are in `docs/REXGLUE_TRIAL.md`.
+
+## Licence
+
+The code of this port is under the GNU General Public License, version 3 or later (`LICENSE`). A release also holds the
+parts listed in `docs/THIRD_PARTY.md`, each under its own licence.
+
+From Dust is a game by Ubisoft. This project is not connected with Ubisoft or Microsoft and holds nothing of the game.

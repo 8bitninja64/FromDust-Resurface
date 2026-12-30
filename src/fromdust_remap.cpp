@@ -9,7 +9,6 @@
 // its own layout. The fromdust.pad_* settings say which button each action is on.
 //
 // FROMDUST_TEST_PAD=<file> adds a virtual controller; the file lists the buttons it holds (tests).
-#define _CRT_SECURE_NO_WARNINGS
 #include "fromdust_remap.h"
 
 #include "fromdust_keys.h"

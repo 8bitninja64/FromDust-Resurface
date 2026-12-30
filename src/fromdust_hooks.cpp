@@ -2,7 +2,6 @@
 //
 // Title hooks. See docs/REXGLUE_TRIAL.md for how each one was found.
 
-#define _CRT_SECURE_NO_WARNINGS
 #include "fromdust_guest.h"
 #include "fromdust_settings.h"
 #include "console_rate.h"
@@ -23,11 +22,11 @@ namespace {
 uint32_t Load32(uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
-    return _byteswap_ulong(v);
+    return __builtin_bswap32(v);
 }
 
 void Store32(uint8_t* base, uint32_t address, uint32_t value) {
-    value = _byteswap_ulong(value);
+    value = __builtin_bswap32(value);
     std::memcpy(base + address, &value, 4);
 }
 
@@ -37,12 +36,8 @@ std::atomic<bool> g_title_reached{false};
 
 FILE* SaveLog() {
     static FILE* file = [] {
-        char* value = nullptr;
-        size_t length = 0;
-        FILE* f = nullptr;
-        if (!_dupenv_s(&value, &length, "FROMDUST_SAVE_LOG") && value && value[0]) f = std::fopen(value, "a");
-        std::free(value);
-        return f;
+        const char* value = std::getenv("FROMDUST_SAVE_LOG");
+        return value && *value ? std::fopen(value, "a") : nullptr;
     }();
     return file;
 }

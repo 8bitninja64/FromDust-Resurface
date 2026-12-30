@@ -223,6 +223,7 @@ inline constexpr Item kGraphics[] = {
      .scale = 100,
      .format = "%.0f%%"},
     {.label = "Distance blur", .kind = kToggle, .setting = "fromdust.distance_blur"},
+#ifdef _WIN32  // in the Direct3D 12 renderer only; tools/package_linux.sh takes them out of the launcher
     {.label = "Texture pack", .kind = kToggle, .setting = "gpu.xenos.texture_pack"},
     {.label = "Upscaling (FSR)", .kind = kToggle, .setting = "gpu.xenos.present_fsr"},
     {.label = "FSR sharpness",
@@ -242,6 +243,7 @@ inline constexpr Item kGraphics[] = {
      .step = 20,
      .scale = 1,
      .format = "%.0f nits"},
+#endif
 };
 inline constexpr Item kAudio[] = {
     {.label = "Volume",

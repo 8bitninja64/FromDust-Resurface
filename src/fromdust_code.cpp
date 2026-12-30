@@ -2,12 +2,13 @@
 
 #include <rex/kernel/module.h>
 #include <rex/kernel/recompiled_module.h>
+#include <rex/platform/dynlib.h>
+#include <rex/platform/file.h>
 #include <rex/ppc/image.h>
-
-#include <windows.h>
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -43,14 +44,9 @@ constexpr Module kModules[] = {
      "318560054D13185274B18AC69F3FBDA49BBF9B8B"},
 };
 
-fs::path EnvironmentPath(const wchar_t* name) {
-  const wchar_t* value = _wgetenv(name);
-  return value ? fs::path(value) : fs::path();
-}
-
 void RegisterModules(rex::kernel::IModuleRegistry& modules) {
-  // The SDK looks for "<folder of the program>/<name>.dll" and reads the name in the ANSI code page:
-  // relative to the program, the folder the player chose is not part of it.
+  // The SDK looks for "<folder of the program>/<name>.dll" (on Linux <folder>/lib<name>.so, with
+  // patches/rexglue-sdk-0.15.0-linux.patch) and reads the name in the ANSI code page: relative to the program, the folder the player chose is not part of it.
   std::error_code ec;
   const std::filesystem::path folder = fs::relative(CodeFolder(), GameFolder(), ec);
   static std::string libraries[std::size(kModules)];
@@ -65,19 +61,32 @@ void RegisterModules(rex::kernel::IModuleRegistry& modules) {
 std::span<const Module> Modules() { return kModules; }
 
 fs::path GameFolder() {
-  static const fs::path folder = [] {
-    std::wstring path(32768, L'\0');
-    path.resize(GetModuleFileNameW(nullptr, path.data(), DWORD(path.size())));
-    return fs::path(path).parent_path();
-  }();
+  static const fs::path folder = rex::platform::GetExecutableFolder();
   return folder;
 }
 fs::path DataFolder() { return GameFolder() / "user"; }
 fs::path CodeFolder() {
-  static const fs::path chosen = EnvironmentPath(L"FROMDUST_CODE");
+  static const fs::path chosen = EnvironmentPath("FROMDUST_CODE");
   return chosen.empty() ? DataFolder() / "code" : chosen;
 }
 fs::path SetupFolder() { return GameFolder() / "setup"; }
+
+fs::path ModuleFile(const Module& module) {
+#ifdef _WIN32
+  return CodeFolder() / (std::string(module.library) + ".dll");
+#else
+  return CodeFolder() / ("lib" + std::string(module.library) + ".so");
+#endif
+}
+
+fs::path EnvironmentPath(const char* name) {
+#ifdef _WIN32
+  const wchar_t* value = _wgetenv(fs::path(name).c_str());
+#else
+  const char* value = std::getenv(name);
+#endif
+  return value ? fs::path(value) : fs::path();
+}
 
 std::string CodeId() {
   uint64_t hash = 14695981039346656037ull;  // FNV-1a
@@ -87,7 +96,10 @@ std::string CodeId() {
   for (const char* p = kSetupVersion; *p; ++p) add(p, 1);
   // The SDK's headers and Zig are pinned in setup-id.txt (tools/setup_files.ps1).
   for (const char* name : {"setup-id.txt", "fromdust_manifest.toml", "fromdust_links.h", "module/module_glue.cpp",
-                           "module/rexkernel.def", "module/rexppc.def", "module/rexbase.def"}) {
+#ifdef _WIN32
+                           "module/rexkernel.def", "module/rexppc.def", "module/rexbase.def"
+#endif
+       }) {
     std::ifstream file(SetupFolder() / name, std::ios::binary);
     const std::string text{std::istreambuf_iterator<char>(file), {}};
     add(name, strlen(name));
@@ -104,7 +116,7 @@ bool Ready() {
   if (!(file >> id) || id != CodeId()) return false;
   std::error_code ec;
   for (const Module& module : kModules)
-    if (!fs::is_regular_file(CodeFolder() / (std::string(module.library) + ".dll"), ec)) return false;
+    if (!fs::is_regular_file(ModuleFile(module), ec)) return false;
   return true;
 }
 
@@ -112,14 +124,12 @@ rex::kernel::RecompiledModule* Load(std::string& error) {
   static std::optional<rex::kernel::RecompiledModule> code;
   static rex::ppc::PPCImage image;
   if (code) return &*code;
-  const fs::path path = CodeFolder() / (std::string(kModules[0].library) + ".dll");
-  const HMODULE library = LoadLibraryW(path.c_str());
-  if (!library) {
-    error = "Windows could not load the game's code (error " + std::to_string(GetLastError()) + ").";
+  static rex::platform::DynamicLibrary library;  // stays loaded
+  if (!library.Load(ModuleFile(kModules[0]), rex::platform::SymbolResolution::kImmediate)) {
+    error = "The game's code could not be loaded: " + library.GetLastError();
     return nullptr;
   }
-  using GetImage = const rex::ppc::PPCImage*();
-  auto* get_image = reinterpret_cast<GetImage*>(reinterpret_cast<void*>(GetProcAddress(library, "ReXGetModuleImage")));
+  auto* get_image = library.GetSymbol<const rex::ppc::PPCImage* (*)()>("ReXGetModuleImage");
   if (!get_image) {
     error = "The game's code is damaged.";
     return nullptr;

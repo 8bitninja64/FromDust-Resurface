@@ -50,10 +50,10 @@ constexpr uint32_t kNullEntity = 0x8A288C48;  // holds the id that means "no ent
 uint32_t Load(const uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
-    return _byteswap_ulong(v);
+    return __builtin_bswap32(v);
 }
 void Store(uint8_t* base, uint32_t address, uint32_t v) {
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     std::memcpy(base + address, &v, 4);
 }
 float LoadFloat(const uint8_t* base, uint32_t address) { return std::bit_cast<float>(Load(base, address)); }

@@ -1,0 +1,45 @@
+diff --git a/src/base/library_name.cpp b/src/base/library_name.cpp
+index e02a0b5..e8dfd8a 100644
+--- a/src/base/library_name.cpp
++++ b/src/base/library_name.cpp
+@@ -31,7 +31,9 @@ std::filesystem::path LibraryFileName(std::string_view name) {
+ #elif REX_PLATFORM_MAC
+   return std::format("lib{}.dylib", name);
+ #else
+-  return std::format("lib{}.so", name);
++  // The name may hold a folder: "code/game" is "code/libgame.so".
++  const std::filesystem::path path(name);
++  return path.parent_path() / std::format("lib{}.so", path.filename().string());
+ #endif
+ }
+ 
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index bcce62c..94839f7 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -15,6 +15,7 @@
+ #include <cstring>
+ 
+ #include <rex/assert.h>
++#include <rex/platform.h>
+ #include "gpu/xenos/pipeline/texture/cache.h"
+ #include <rex/xenos/texture.h>
+ #include <rex/xenos/register.h>
+@@ -961,12 +962,17 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+ 
+ // From Dust trial: reads a 0/1 switch from the environment.
+ static bool EnvFlag(const char* name, bool default_value) {
++#if REX_PLATFORM_WIN32
+   char* value = nullptr;
+   size_t length = 0;
+   if (_dupenv_s(&value, &length, name) || !value) return default_value;
+   bool result = value[0] != '0';
+   std::free(value);
+   return result;
++#else
++  const char* value = std::getenv(name);
++  return value ? value[0] != '0' : default_value;
++#endif
+ }
+ 
+ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x,

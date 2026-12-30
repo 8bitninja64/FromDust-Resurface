@@ -1,6 +1,7 @@
 // The exe half of src/fromdust_links.h: the game's own functions, as the hooks call them.
 #include "fromdust_guest.h"
 
+#include <rex/platform.h>
 #include <rex/ppc/hook.h>
 
 // The game's code, set when the module that holds it loads.
@@ -18,7 +19,7 @@ FROMDUST_DEFAULT_HOOKS(DEFINE_ORIGINAL)
 FROMDUST_DUSTAI_HOOKS(DEFINE_ORIGINAL)
 FROMDUST_DUSTAI_CALLS(DEFINE_CALL)
 
-extern "C" __declspec(dllexport) void FromdustBindLinks(const FromdustLink* links, unsigned int count) {
+extern "C" REX_DETAIL_EXPORT void FromdustBindLinks(const FromdustLink* links, unsigned int count) {
   for (unsigned int i = 0; i < count; ++i) {
     const FromdustLink& link = links[i];
     switch (link.address) {

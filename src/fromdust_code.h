@@ -14,7 +14,7 @@ namespace fromdust_code {
 struct Module {
   const char* guest_path;  // as the game loads it; also the path inside the package
   const char* pe_name;
-  const char* library;  // file name without .dll
+  const char* library;  // file name without .dll (lib*.so on Linux)
   const char* folder;   // of the generated code
   const char* flags;    // extra compiler flags
   const char* digest;   // of the executable the hooks are written for
@@ -26,6 +26,12 @@ std::filesystem::path GameFolder();   // where the program is
 std::filesystem::path DataFolder();   // <game folder>/user
 std::filesystem::path CodeFolder();   // <data folder>/code
 std::filesystem::path SetupFolder();  // <game folder>/setup: what the setup compiles with
+
+// A game module in the code folder; its file name.
+std::filesystem::path ModuleFile(const Module& module);
+
+// A path in the environment, empty when it is not set.
+std::filesystem::path EnvironmentPath(const char* name);
 
 // Names the setup files this program ships with: modules made with others are made again.
 std::string CodeId();

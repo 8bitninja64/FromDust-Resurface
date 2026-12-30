@@ -1,7 +1,7 @@
 // The boundary between fromdust.exe and the game modules.
 //
 // fromdust.exe holds no game code. The game's seven executables are translated and compiled on the
-// player's PC (src/fromdust_setup.cpp) into DLLs, and the exe's hooks reach them through this list:
+// player's PC (src/fromdust_setup.cpp) into DLLs (.so on Linux), and the exe's hooks reach them through this list:
 //
 //   HOOKS  the exe defines sub_X (REX_HOOK_RAW) and calls the game's own code as __imp__sub_X
 //   CALLS  the exe only calls the game's sub_X

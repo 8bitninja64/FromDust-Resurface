@@ -2,7 +2,11 @@
 // FROMDUST_MODULE_DEFAULT / FROMDUST_MODULE_DUSTAI pick the module's hooks; the others have none.
 #include "fromdust_init.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 #include <rex/kernel/module.h>
 
@@ -12,7 +16,7 @@
 #define HOOKS(X) FROMDUST_DEFAULT_HOOKS(X)
 #define CALLS(X)
 // The codegen writes these exports for the other modules only.
-extern "C" __declspec(dllexport) const rex::ppc::PPCImage* ReXGetModuleImage() { return &kPPCImageConfig; }
+extern "C" REX_DETAIL_EXPORT const rex::ppc::PPCImage* ReXGetModuleImage() { return &kPPCImageConfig; }
 // The generated module_registry.cpp is left out: fromdust.exe registers the modules.
 void RegisterRecompiledModules(rex::kernel::IModuleRegistry&) {}
 #elif defined(FROMDUST_MODULE_DUSTAI)
@@ -38,8 +42,12 @@ CALLS(DECLARE_CALL)
 static const FromdustLink kLinks[] = {HOOKS(HOOK_LINK) CALLS(CALL_LINK)};
 
 __attribute__((constructor)) static void BindLinks() {
-  auto* bind = reinterpret_cast<FromdustBindLinksFunction*>(
-      reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(nullptr), "FromdustBindLinks")));
+#ifdef _WIN32
+  void* function = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(nullptr), "FromdustBindLinks"));
+#else
+  void* function = dlsym(RTLD_DEFAULT, "FromdustBindLinks");
+#endif
+  auto* bind = reinterpret_cast<FromdustBindLinksFunction*>(function);
   if (bind) bind(kLinks, sizeof(kLinks) / sizeof(kLinks[0]));
 }
 

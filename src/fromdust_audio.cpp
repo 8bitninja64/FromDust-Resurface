@@ -7,7 +7,6 @@
 // subwoofer gets the low end of the other channels, below about 90 Hz (fromdust.subwoofer_bass).
 //
 // FROMDUST_AUDIO_LOG=<file> appends each channel's level once a second.
-#define _CRT_SECURE_NO_WARNINGS
 #include "fromdust_guest.h"
 #include "fromdust_settings.h"
 
@@ -27,7 +26,7 @@ constexpr int kChannels = 6, kSamples = 256, kFramesPerSecond = 48000 / kSamples
 float LoadFloat(const uint8_t* p) {
     uint32_t v;
     std::memcpy(&v, p, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     float f;
     std::memcpy(&f, &v, 4);
     return f;
@@ -36,7 +35,7 @@ float LoadFloat(const uint8_t* p) {
 void StoreFloat(uint8_t* p, float f) {
     uint32_t v;
     std::memcpy(&v, &f, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     std::memcpy(p, &v, 4);
 }
 

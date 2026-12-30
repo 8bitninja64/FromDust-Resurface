@@ -4,6 +4,9 @@
 # and the -32 clamp from tools/patch_resolve_clamp.cpp. Its SDL input driver (bin/rexhid-sdl3.dll) is rebuilt
 # with patches/rexglue-sdk-0.15.0-input-deadlock.patch. patches/rexglue-sdk-0.15.0-graphics.patch adds
 # FSR, HDR and texture packs to the D3D12 backend (its shaders: tools/compile_shaders.ps1).
+# patches/rexglue-sdk-0.15.0-linux.patch is for the Linux build (tools/build_linux.sh), which takes the same
+# source folder. Its Vulkan backend is rebuilt here too: the 16-bit fix is in the code both share, and its
+# shaders have the -32 clamp already.
 # Needs: the SDK source at tag v0.15.0 with submodules (git submodule update --init --depth 1),
 # LLVM 22 (ReXGlue refuses older Clang on Windows), VS 2022 Build Tools for the Windows SDK.
 param(
@@ -32,6 +35,10 @@ try {
     git apply "$root/patches/rexglue-sdk-0.15.0-graphics.patch"
     if ($LASTEXITCODE) { throw "git apply failed" }
   }
+  if (-not (Select-String -Quiet -Path src/base/library_name.cpp -Pattern "parent_path")) {
+    git apply "$root/patches/rexglue-sdk-0.15.0-linux.patch"
+    if ($LASTEXITCODE) { throw "git apply failed" }
+  }
 } finally { Pop-Location }
 
 $tools = "$root/out/tools"
@@ -48,7 +55,7 @@ try {
     cmake --preset win-amd64 -DREXGLUE_BUILD_TESTS=OFF
     if ($LASTEXITCODE) { throw "SDK configure failed" }
   }
-  cmake --build out/build/win-amd64 --config Release --target rexgpu-xenos-d3d12 rexhid-sdl3
+  cmake --build out/build/win-amd64 --config Release --target rexgpu-xenos-d3d12 rexgpu-xenos-vulkan rexhid-sdl3
   if ($LASTEXITCODE) { throw "SDK build failed" }
 } finally { Pop-Location }
 
@@ -56,7 +63,7 @@ if (-not (Test-Path $Output)) {
   New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
   Copy-Item -Recurse $Prebuilt $Output
 }
-foreach ($dll in "rexgpu-xenos-d3d12.dll", "rexhid-sdl3.dll") {
+foreach ($dll in "rexgpu-xenos-d3d12.dll", "rexgpu-xenos-vulkan.dll", "rexhid-sdl3.dll") {
   Copy-Item -Force "$Source/out/win-amd64/Release/$dll" "$Output/bin/"
 }
 "patched SDK: $(Resolve-Path $Output)"

@@ -52,7 +52,7 @@ bool Due(uint32_t object, const uint8_t* base) {
     }
     uint32_t v;
     std::memcpy(&v, base + kFrameTime, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     float frame;
     std::memcpy(&frame, &v, 4);
     return source.rate.Due(frame);
@@ -69,7 +69,7 @@ REX_HOOK_RAW(sub_8A0A7D20) {
     const auto word = [&](uint32_t address) {
         uint32_t v;
         std::memcpy(&v, base + address, 4);
-        return _byteswap_ulong(v);
+        return __builtin_bswap32(v);
     };
     const bool on = !(word(ctx.r3.u32 + 12) & 1) && (word(ctx.r3.u32 + 24) & 1);
     if (!on || Due(ctx.r3.u32, base)) __imp__sub_8A0A7D20(ctx, base);

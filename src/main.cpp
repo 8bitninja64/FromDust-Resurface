@@ -1,6 +1,5 @@
 // fromdust - ReXGlue Recompiled Project
 
-#define _CRT_SECURE_NO_WARNINGS
 #include <rex/app/title_app.h>
 #include <rex/gpu/graphics_system.h>
 #include <rex/chrono.h>
@@ -9,10 +8,16 @@
 #include <rex/hid/input_system.h>
 #include <rex/hid/pad.h>
 
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -28,10 +33,7 @@
 #include <vector>
 
 #ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
-#include <commdlg.h>
 #endif
 
 #include "fromdust_code.h"
@@ -202,11 +204,15 @@ void ControlClock(std::stop_token stop) {
 // The terrain/water simulator modules are built with AVX2 (src/fromdust_code.cpp). They
 // load after this check, so a CPU without AVX2 gets a clear message instead of a crash.
 bool HasAvx2() {
+#ifdef _WIN32
 #ifndef PF_AVX2_INSTRUCTIONS_AVAILABLE
 #define PF_AVX2_INSTRUCTIONS_AVAILABLE 40
 #endif
   // Checks the CPU and that the OS saves the AVX state (clang-cl has no __builtin_cpu_supports).
   return IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE);
+#else
+  return __builtin_cpu_supports("avx2");
+#endif
 }
 constexpr const char* kNeedsAvx2 = "From Dust needs a CPU with AVX2 (Intel Haswell 2013, AMD Excavator 2015 or newer).";
 
@@ -318,17 +324,19 @@ namespace fs = std::filesystem;
 
 int ShowError(const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
-  MessageBoxA(nullptr, message.c_str(), "From Dust", MB_OK | MB_ICONERROR);
+  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "From Dust", message.c_str(), nullptr);
   return 1;
 }
 
 // Output for a start by hand: the launcher and the tests give this program pipes of their own.
-void OpenConsole(bool new_window) {
+void OpenConsole([[maybe_unused]] bool new_window) {
+#ifdef _WIN32
   if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_UNKNOWN) return;
   if (!AttachConsole(ATTACH_PARENT_PROCESS) && !(new_window && AllocConsole())) return;
   FILE* file = nullptr;
   (void)freopen_s(&file, "CONOUT$", "w", stdout);
   (void)freopen_s(&file, "CONOUT$", "w", stderr);
+#endif
 }
 
 fs::path PathArgument(const rex::CLIArgList& args, const char* name) {
@@ -338,16 +346,28 @@ fs::path PathArgument(const rex::CLIArgList& args, const char* name) {
 
 // Without the launcher: which file is the game?
 fs::path AskForGame() {
-  std::wstring path(32768, L'\0');
-  OPENFILENAMEW ask{sizeof(ask)};
-  ask.lpstrFilter = L"All files\0*.*\0";
-  ask.lpstrFile = path.data();
-  ask.nMaxFile = DWORD(path.size());
-  ask.lpstrTitle = L"Choose your copy of From Dust (the Xbox 360 package)";
-  ask.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-  if (!GetOpenFileNameW(&ask)) return {};
-  path.resize(wcslen(path.c_str()));
-  return path;
+  if (!SDL_Init(SDL_INIT_VIDEO)) return {};
+  struct Answer {
+    std::atomic<bool> given{false};
+    std::string path;
+  } answer;
+  const SDL_PropertiesID ask = SDL_CreateProperties();
+  SDL_SetStringProperty(ask, SDL_PROP_FILE_DIALOG_TITLE_STRING, "Choose your copy of From Dust (the Xbox 360 package)");
+  SDL_ShowFileDialogWithProperties(
+      SDL_FILEDIALOG_OPENFILE,
+      [](void* user, const char* const* files, int) {
+        auto& answer = *static_cast<Answer*>(user);
+        if (files && *files) answer.path = *files;
+        answer.given = true;
+      },
+      &answer, ask);
+  while (!answer.given) {
+    SDL_PumpEvents();
+    SDL_Delay(20);
+  }
+  SDL_DestroyProperties(ask);
+  SDL_Quit();
+  return fs::path(std::u8string(answer.path.begin(), answer.path.end()));
 }
 
 // Settings of versions before the launcher are taken over. A file that the launcher made starts with
@@ -421,8 +441,10 @@ int FromdustMain(const rex::CLIArgList& args) {
     OpenConsole(true);
     std::printf("The first start makes the game's code from your copy. This takes a few minutes, once.\n");
     if (fromdust_setup::Prepare(game.empty() ? PathArgument(args, "title.game_root") : game) != 0)
-      return ShowError("The game's code could not be made. The console window tells why.");
+      return ShowError("The game's code could not be made. The console output tells why.");
+#ifdef _WIN32
     FreeConsole();
+#endif
   } else if (!game.empty() && args.Has("game")) {
     fromdust_setup::RememberGame(game);
   }

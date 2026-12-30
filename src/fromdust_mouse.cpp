@@ -38,7 +38,7 @@ constexpr double kPush = 0.3;  // stick deflection while the mouse moves
 float LoadFloat(const uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     float f;
     std::memcpy(&f, &v, 4);
     return f;
@@ -47,14 +47,14 @@ float LoadFloat(const uint8_t* base, uint32_t address) {
 void StoreFloat(uint8_t* base, uint32_t address, float f) {
     uint32_t v;
     std::memcpy(&v, &f, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     std::memcpy(base + address, &v, 4);
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
-    return _byteswap_ulong(v);
+    return __builtin_bswap32(v);
 }
 
 using Clock = std::chrono::steady_clock;

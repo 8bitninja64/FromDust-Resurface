@@ -1,4 +1,4 @@
-// The launcher beside the game (launcher.exe, an unmodified Recomp Hub release; docs/LAUNCHER.md).
+// The launcher beside the game (launcher.exe, on Linux launcher: an unmodified Recomp Hub release; docs/LAUNCHER.md).
 // The game never needs it.
 #pragma once
 

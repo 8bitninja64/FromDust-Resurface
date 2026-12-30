@@ -52,7 +52,7 @@ constexpr uint32_t kWaterReturns[] = {0x8A202AAC, 0x8A1FE8A0};
 float LoadFloat(const uint8_t* base, uint32_t address) {
     uint32_t v;
     std::memcpy(&v, base + address, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     float f;
     std::memcpy(&f, &v, 4);
     return f;
@@ -61,7 +61,7 @@ float LoadFloat(const uint8_t* base, uint32_t address) {
 void StoreFloat(uint8_t* base, uint32_t address, float f) {
     uint32_t v;
     std::memcpy(&v, &f, 4);
-    v = _byteswap_ulong(v);
+    v = __builtin_bswap32(v);
     std::memcpy(base + address, &v, 4);
 }
 

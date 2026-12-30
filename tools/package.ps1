@@ -28,7 +28,7 @@ foreach ($name in "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_
   Copy-Item -LiteralPath "$($redist.FullName)/$name" $Out
 }
 & "$PSScriptRoot/setup_files.ps1" -Folder $Out -Sdk $sdk
-Copy-Item -LiteralPath "README.md" $Out
+Copy-Item -LiteralPath "README.md", "LICENSE", "CHANGELOG.md" $Out
 
 # The launcher's licences (setup_files.ps1 has put the launcher itself there).
 $hub = [IO.Compression.ZipFile]::OpenRead((& "$PSScriptRoot/fetch.ps1" launcher))

@@ -3,6 +3,9 @@
 A release has no game code in it. `FromDust.exe` holds the port (window, menus, saves, all hooks); the
 game's seven executables become DLLs on the player's PC, once, from the player's own copy.
 
+File names here are those of Windows. On Linux the program is `FromDust`, the launcher `launcher`, a game module
+`lib<name>.so`, and `setup` holds `rexglue` and `zig.tar.xz`. What else differs is under "Linux".
+
 ## What the player sees
 
 1. `FromDust.exe` opens the **From Dust Launcher** (`launcher.exe` beside it).
@@ -24,7 +27,7 @@ in `tools/fetch.ps1`. Everything about this game is in `recomp-hub.toml`. Do not
   (`kind = "button"`) are `fromdust.pad_*`, from the table in `src/fromdust_keys.h`.
   An old `fromdust.toml` is copied on the first start.
   The launcher starts a new file with `;` comments, which TOML does not know: the program turns them into `#`.
-- **Pictures**: `src/fromdust_launcher_art.cpp` makes `user/launcher/background.jpg` (the key art) and `logo.png` from the
+- **Pictures**: `src/fromdust_launcher_art.cpp` makes `user/launcher/background.png` (the key art) and `logo.png` from the
   player's own copy, in the setup and, when they are missing, at the game's start. They are textures in
   `data/BinX360/Gen_Common.lin.bf`, found by offset and checked by checksum. Another version of the game gets none, and the
   launcher keeps a plain look. No picture of the game ships.
@@ -60,6 +63,18 @@ Cancelled or failed: the next run goes on with what was compiled.
 After any update the launcher asks for the setup again, because it also checks the program itself. That takes a
 second when the modules still fit.
 
+## Linux
+
+- `tools/build_linux.sh` builds the patched SDK and the program in an Ubuntu 24.04 container, the oldest system the SDK
+  supports. `tools/package_linux.sh` packs them, and leaves the rows between `# windows-only` and `# end windows-only`
+  out of `recomp-hub.toml`: FSR, HDR and texture packs are in the Direct3D 12 renderer only. F1 and Recomp Settings
+  leave the same items out (`src/fromdust_menu_items.h`).
+- Program and modules have the same C++ ABI there, but different standard libraries (libstdc++, and Zig's libc++), so
+  the rule below holds as well. The modules link against the SDK's libraries directly, without `.def` files.
+- The program exports `FromdustBindLinks` only; the modules hide everything but the two functions the SDK looks up.
+- The SDK finds a module under a name with a folder in it through `patches/rexglue-sdk-0.15.0-linux.patch`.
+- The compiler is started in the program's process group, which the launcher ends when the player cancels.
+
 ## The boundary (`src/fromdust_links.h`)
 
 The program is built with Microsoft's C++ ABI and the modules with Zig's (Itanium), so only plain C functions and
@@ -79,5 +94,12 @@ plain structs cross:
 ./tools/package.ps1 -Zip
 ```
 
-`dist/FromDust-windows-x64.zip`, about 117 MB. The script refuses files made from the game. Before publishing,
+```bash
+tools/build_linux.sh ../_Tools/rexglue-sdk-src
+tools/package_linux.sh
+```
+
+`dist/FromDust-windows-x64.zip` (about 117 MB) and `dist/FromDust-linux-x64.tar.xz` (about 75 MB). These names are in
+`[updates]` of `recomp-hub.toml`: the launcher looks for them in the newest GitHub release, whose tag must be the
+version in `CMakeLists.txt` (`v0.1.0`), and installs only files that GitHub shows a SHA-256 for. The scripts refuse files made from the game. Before publishing,
 unzip it into a folder with a space, brackets and an umlaut in its name, and run the setup from the launcher.
