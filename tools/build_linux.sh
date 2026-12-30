@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the Linux version in an Ubuntu 24.04 container (tools/linux/Containerfile), so that it runs on every
-# distribution with glibc 2.39 or newer. Needs podman or docker; nothing else is installed.
+# distribution with glibc 2.38 or newer. Needs podman or docker; nothing else is installed.
 #   tools/build_linux.sh <ReXGlue SDK source, or - when it is built already> [work folder, default ~/fromdust-linux]
 # The source is the one tools/build_sdk.ps1 uses: tag v0.15.0 with submodules and patches/ applied.
 # Result: <work folder>/build/linux-amd64/Release and <work folder>/sdk. tools/package_linux.sh packs them.

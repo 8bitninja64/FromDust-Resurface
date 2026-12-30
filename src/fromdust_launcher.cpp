@@ -6,6 +6,7 @@
 #include <windows.h>
 #else
 #include <csignal>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -61,7 +62,14 @@ bool Start(const fs::path& program, const char* argument) {
     if (chdir(folder.c_str()) == 0) execl(program.c_str(), program.c_str(), *argument ? argument : nullptr, nullptr);
     _exit(127);
   }
-  return child > 0;
+  if (child < 0) return false;
+  // A system without one of the launcher's libraries (ALSA, fontconfig) ends it at once: the game goes on without it.
+  for (int i = 0; i < 25; ++i) {
+    int status = 0;
+    if (waitpid(child, &status, WNOHANG) == child) return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    usleep(20000);
+  }
+  return true;
 #endif
 }
 

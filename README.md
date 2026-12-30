@@ -25,14 +25,15 @@ game are in this repository or in a release: the first start makes them from you
 2. Start `FromDust.exe` (Linux: `FromDust`). The From Dust Launcher opens.
 3. Choose the folder that holds your copy: the Xbox 360 package (a file with a long number as its name and no extension,
    about 1.2 GB), or a folder with the extracted game.
-4. The launcher makes the game's code from it: 3 to 5 minutes, once. Nothing is downloaded, and your copy is not changed.
+4. The launcher makes the game's code from it: 5 to 10 minutes on most PCs, once. Nothing is downloaded, and your copy is not changed.
 5. Play.
 
 Everything stays in the program's folder: settings in `FromDust.ini`, saves in `user`. The launcher can update the program;
 your settings and saves stay.
 
 **Windows** may warn about an unknown publisher, because the program is not signed: More info > Run anyway.
-**Linux**: unpack with `tar -xf FromDust-linux-x64.tar.xz`. The first setup uses the system's `tar` and `xz`.
+**Linux**: unpack with `tar -xf FromDust-linux-x64.tar.xz`. The first setup uses the system's `tar` and `xz`,
+the launcher ALSA and fontconfig (`libasound2t64 libfontconfig1` on Ubuntu and Debian); desktop systems have them.
 **Steam Deck**: do the first setup in Desktop Mode, then add `FromDust` to Steam as a non-Steam game.
 
 ## Status

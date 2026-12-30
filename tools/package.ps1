@@ -62,6 +62,8 @@ Write-Host "packaged $Out ($([math]::Round((Get-ChildItem -Recurse $Out | Measur
 if ($Zip) {
   $file = "$root/$Out-windows-x64.zip"
   if (Test-Path $file) { Remove-Item -Force $file }
+  # Windows PowerShell writes folder names with backslashes otherwise, which the zip format does not allow.
+  [AppContext]::SetSwitch('Switch.System.IO.Compression.ZipFile.UseBackslash', $false)
   [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $Out).Path, $file, [IO.Compression.CompressionLevel]::Optimal, $true)
   Write-Host "zipped $file ($([math]::Round((Get-Item $file).Length / 1MB, 1)) MB)"
 }

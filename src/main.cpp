@@ -344,12 +344,13 @@ fs::path PathArgument(const rex::CLIArgList& args, const char* name) {
   return value ? fs::path(std::u8string(value->begin(), value->end())) : fs::path();
 }
 
-// Without the launcher: which file is the game?
-fs::path AskForGame() {
-  if (!SDL_Init(SDL_INIT_VIDEO)) return {};
+// Without the launcher: which file is the game? Nothing when the player cancels, and an error when it cannot be asked
+// (Linux without a desktop portal and zenity).
+fs::path AskForGame(std::string& error) {
+  if (!SDL_Init(SDL_INIT_VIDEO)) return error = SDL_GetError(), fs::path();
   struct Answer {
     std::atomic<bool> given{false};
-    std::string path;
+    std::string path, error;
   } answer;
   const SDL_PropertiesID ask = SDL_CreateProperties();
   SDL_SetStringProperty(ask, SDL_PROP_FILE_DIALOG_TITLE_STRING, "Choose your copy of From Dust (the Xbox 360 package)");
@@ -357,7 +358,8 @@ fs::path AskForGame() {
       SDL_FILEDIALOG_OPENFILE,
       [](void* user, const char* const* files, int) {
         auto& answer = *static_cast<Answer*>(user);
-        if (files && *files) answer.path = *files;
+        if (!files) answer.error = SDL_GetError();
+        else if (*files) answer.path = *files;
         answer.given = true;
       },
       &answer, ask);
@@ -367,6 +369,7 @@ fs::path AskForGame() {
   }
   SDL_DestroyProperties(ask);
   SDL_Quit();
+  error = answer.error;
   return fs::path(std::u8string(answer.path.begin(), answer.path.end()));
 }
 
@@ -431,7 +434,10 @@ int FromdustMain(const rex::CLIArgList& args) {
   } else if (!args.Has("title.game_root")) {
     game = fromdust_setup::RememberedGame();
     if (game.empty()) {
-      const fs::path chosen = AskForGame();
+      std::string error;
+      const fs::path chosen = AskForGame(error);
+      if (!error.empty())
+        return ShowError("Start the program once with --game=<your copy of From Dust>: it cannot ask for it here (" + error + ").");
       if (chosen.empty()) return 0;
       game = fromdust_setup::FindGame(chosen);
       if (game.empty()) return ShowError("That file is not From Dust for Xbox 360.");

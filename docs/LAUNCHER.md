@@ -10,7 +10,7 @@ File names here are those of Windows. On Linux the program is `FromDust`, the la
 
 1. `FromDust.exe` opens the **From Dust Launcher** (`launcher.exe` beside it).
 2. The launcher asks for the folder with the game's Xbox 360 package (a file without an extension) or
-   with the extracted game, and starts the setup: 3 to 5 minutes and about 1.5 GB for that time, 30 MB after.
+   with the extracted game, and starts the setup: 5 to 10 minutes and about 1.5 GB for that time, 30 MB after.
 3. Play. The launcher also has the settings, graphics presets, Safe Mode and diagnostics.
 
 The game does not need the launcher: without `launcher.exe`, `FromDust.exe` asks for the package itself and
