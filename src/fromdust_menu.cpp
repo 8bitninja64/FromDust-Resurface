@@ -120,7 +120,7 @@ struct About {
 };
 constexpr About kAbout[] = {
     {"Display", "Frame rate, picture shape and resolution."},
-    {"Graphics", "Camera, shadows, upscaling and HDR."},
+    {"Graphics", "Camera, shadows and picture."},
     {"Audio", "Volume and speakers."},
     {"Controls", "Mouse, keyboard and vibration."},
     {"Keyboard", "Choose an action, then press its new key. Esc cancels."},
