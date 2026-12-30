@@ -2104,6 +2104,17 @@
           "log": "",
           "limits": "Linux and the return to the older version not tried",
           "by": "claude"
+        },
+        {
+          "platform": "linux",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "c051105",
+          "how": "the installation of the AppImage in WSL2, its program changed to report 0.0.9, public release v0.1.0",
+          "result": "finds v0.1.0, installs and checks 735 files, user folder unchanged",
+          "log": "",
+          "limits": "return to the older version not tried",
+          "by": "claude"
         }
       ]
     },
@@ -2428,6 +2439,17 @@
           "result": "saves, settings and game code unchanged, new program runs",
           "log": "",
           "limits": "low disk, rollback and offline not tried",
+          "by": "claude"
+        },
+        {
+          "platform": "linux",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "c051105",
+          "how": "AppImage: first start, two at once, cut-off, older and newer installation, no write access, portable home, without FUSE; setup, play and end through the launcher; eight distributions",
+          "result": "all as documented; Ubuntu 22.04 and Debian 12 get a message that they are too old",
+          "log": "",
+          "limits": "WSL2 and containers with a software renderer; no real desktop, GPU or Steam Deck",
           "by": "claude"
         }
       ]

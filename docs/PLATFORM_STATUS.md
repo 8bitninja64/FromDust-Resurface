@@ -4,6 +4,6 @@
 | Platform | Highest proof | Tasks with evidence | Last evidence |
 |---|---|---|---|
 | any | implemented | 3 | 2026-12-30 HUB-CONTRACT |
-| linux | runtime | 2 | 2026-12-30 HUB-FIRST-RUN |
+| linux | runtime | 4 | 2026-12-30 HUB-UPDATES |
 | windows | runtime | 13 | 2026-12-30 HUB-CLI |
 <!-- checklist:end -->
