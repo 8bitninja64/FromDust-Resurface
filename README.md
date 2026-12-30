@@ -28,13 +28,19 @@ game are in this repository or in a release: the first start makes them from you
 4. The launcher makes the game's code from it: 5 to 10 minutes on most PCs, once. Nothing is downloaded, and your copy is not changed.
 5. Play.
 
-Everything stays in the program's folder: settings in `FromDust.ini`, saves in `user`. The launcher can update the program;
+Everything stays in the program's folder (with the AppImage: `~/.local/share/FromDust`): settings in `FromDust.ini`, saves in `user`. The launcher can update the program;
 your settings and saves stay.
 
 **Windows** may warn about an unknown publisher, because the program is not signed: More info > Run anyway.
-**Linux**: unpack with `tar -xf FromDust-linux-x64.tar.xz`. The first setup uses the system's `tar` and `xz`,
+**Linux, AppImage**: instead of the archive you can take `FromDust-linux-x64.AppImage`: make it executable (file properties, or
+`chmod +x`) and start it. An AppImage cannot be changed, so the first start puts the program into
+`~/.local/share/FromDust` and runs it there; settings, saves and the launcher's updates are in that folder too. Keep the
+AppImage as the way to start the game: a newer one updates the folder, an older one leaves it alone. To remove the game,
+delete the AppImage and that folder (your saves are in its `user` folder). It needs the same system as the archive.
+**Linux, archive**: unpack with `tar -xf FromDust-linux-x64.tar.xz`.
+**Both**: the first setup uses the system's `tar` and `xz`,
 the launcher ALSA and fontconfig (`libasound2t64 libfontconfig1` on Ubuntu and Debian); desktop systems have them.
-**Steam Deck**: do the first setup in Desktop Mode, then add `FromDust` to Steam as a non-Steam game.
+**Steam Deck**: do the first setup in Desktop Mode, then add `FromDust` (or the AppImage) to Steam as a non-Steam game.
 
 ## Status
 
@@ -220,6 +226,7 @@ The Linux version is built in a container (podman or docker), from the same SDK 
 ```bash
 tools/build_linux.sh ../_Tools/rexglue-sdk-src
 tools/package_linux.sh
+tools/package_appimage.sh
 ```
 
 `tools/package.ps1 -Zip` makes the Windows release. How the launcher, the first setup and the game modules work is in

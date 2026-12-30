@@ -1,4 +1,5 @@
 # The Linux scripts and the patches must keep their line endings on Windows.
 *.sh text eol=lf
 Containerfile text eol=lf
+tools/linux/AppRun text eol=lf
 *.patch -text

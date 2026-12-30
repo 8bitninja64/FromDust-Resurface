@@ -73,6 +73,10 @@ second when the modules still fit.
   the rule below holds as well. The modules link against the SDK's libraries directly, without `.def` files.
 - The program exports `FromdustBindLinks` only; the modules hide everything but the two functions the SDK looks up.
 - The SDK finds a module under a name with a folder in it through `patches/rexglue-sdk-0.15.0-linux.patch`.
+- `tools/package_appimage.sh` packs the same folder as an AppImage. The launcher, the setup and updates need a folder that can be
+  written, so its `AppRun` (`tools/linux/AppRun`) installs the files to `~/.local/share/FromDust` (`FROMDUST_HOME` changes
+  it) and starts them there. It installs again after a cut-off installation, or when the image is another build that is
+  not older than the installed program; the launcher may have updated that since. The launcher's updates use the tar.xz.
 - The compiler is started in the program's process group, which the launcher ends when the player cancels.
 
 ## The boundary (`src/fromdust_links.h`)
@@ -97,6 +101,7 @@ plain structs cross:
 ```bash
 tools/build_linux.sh ../_Tools/rexglue-sdk-src
 tools/package_linux.sh
+tools/package_appimage.sh
 ```
 
 `dist/FromDust-windows-x64.zip` (about 117 MB) and `dist/FromDust-linux-x64.tar.xz` (about 75 MB). These names are in
