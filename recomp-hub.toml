@@ -11,7 +11,7 @@ schema = 1
 id = "from-dust"
 name = "From Dust"
 platform = "Xbox 360"
-developer = "FromDust-PC contributors"
+developer = "FromDust-Resurface contributors"
 description = "Native PC port of From Dust by static recompilation. Bring your own copy: no game data is included or downloaded."
 
 [launch]
