@@ -146,5 +146,5 @@ Exit: Ordinary players can install and play on every advertised system; untested
 - [ ] **P9-DOCS** Install guide, known limitations, checksums, maintenance plan
 - [ ] **P9-RELEASE-AUTO** Release automation, only if the owner asks: manual-only workflow documented in docs/RELEASE_AUTOMATION.md
 - [ ] **P9-ENHANCED** Shipped enhancements toggle independently with an original-equivalent fallback
-- [!] **HUB-PACKAGE** Launcher, manifest, licence and notices in the release package (blocked; Recomp Hub is private with no release and is GPL-3.0-or-later: the owner must decide how its source is provided before it ships publicly; owner check)
+- [ ] **HUB-PACKAGE** Launcher, manifest, licence and notices in the release package (Recomp Hub is public now (GPL-3.0-or-later, release v0.4.0): its source is available, so it can ship; owner check)
 

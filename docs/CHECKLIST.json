@@ -2082,7 +2082,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "windows",
+          "level": "implemented",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "[updates] in recomp-hub.toml",
+          "result": "names match the archives; launcher accepts the manifest",
+          "log": "",
+          "limits": "a real update needs a public repository with a release",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "HUB-FIRST-RUN",
@@ -2115,6 +2127,28 @@
           "result": "Done",
           "log": "",
           "limits": "Windows only",
+          "by": "claude"
+        },
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "whole setup in the launcher from the zip: choose folder, prepare, play, new story, close",
+          "result": "6 min 15 s on an i7-10750H; Map 1 plays; launcher returns after the game",
+          "log": "",
+          "limits": "",
+          "by": "claude"
+        },
+        {
+          "platform": "linux",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "FromDust --prepare from the tar.xz in Ubuntu 26.04 (WSL2)",
+          "result": "5 min 44 s, seven modules load, title and menus work",
+          "log": "",
+          "limits": "started from the command line, not from the launcher",
           "by": "claude"
         }
       ]
@@ -2183,7 +2217,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "release zip, D3D12 and Vulkan (RTX 3070 laptop), Vulkan on Intel UHD (menu)",
+          "result": "title, menus, Map 1 and Map 3; 60 fps at defaults on both renderers",
+          "log": "",
+          "limits": "no full playthrough",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "P9-LINUX",
@@ -2205,7 +2251,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "linux",
+          "level": "builds",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "tools/build_linux.sh and package_linux.sh; --version in containers",
+          "result": "starts on Ubuntu 24.04 and 26.04, Debian 13, Fedora, Arch, openSUSE; refuses on Ubuntu 22.04 and Debian 12 (glibc)",
+          "log": "",
+          "limits": "",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "P9-STEAMOS",
@@ -2338,7 +2396,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "any",
+          "level": "implemented",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "file lists of both archives; the package scripts refuse game files",
+          "result": "no game code, art, saves or settings; no personal paths",
+          "log": "",
+          "limits": "",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "P9-DOCS",
@@ -2360,7 +2430,19 @@
       "reason": "",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "any",
+          "level": "implemented",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "README, CHANGELOG, docs/RELEASE.md, LICENSE",
+          "result": "requirements, install, limits, release steps with checksums",
+          "log": "",
+          "limits": "",
+          "by": "claude"
+        }
+      ]
     },
     {
       "id": "P9-RELEASE-AUTO",
@@ -2425,11 +2507,23 @@
       "risk": "medium",
       "who": "owner",
       "gate": "",
-      "state": "blocked",
-      "reason": "Recomp Hub is private with no release and is GPL-3.0-or-later: the owner must decide how its source is provided before it ships publicly",
+      "state": "todo",
+      "reason": "Recomp Hub is public now (GPL-3.0-or-later, release v0.4.0): its source is available, so it can ship",
       "branch": "",
       "recheck": false,
-      "evidence": []
+      "evidence": [
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "bcca484",
+          "how": "FromDust-windows-x64.zip unpacked to a new folder with space, brackets and umlaut; FromDust.exe started",
+          "result": "launcher opens, with LICENSE-launcher.txt and THIRD_PARTY_NOTICES.txt in the package",
+          "log": "",
+          "limits": "the developer's PC, not a second machine",
+          "by": "claude"
+        }
+      ]
     }
   ],
   "adopt_sources": [
