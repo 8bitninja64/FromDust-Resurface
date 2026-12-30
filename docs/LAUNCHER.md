@@ -24,8 +24,12 @@ in `tools/fetch.ps1`. Everything about this game is in `recomp-hub.toml`. Do not
   (`kind = "button"`) are `fromdust.pad_*`, from the table in `src/fromdust_keys.h`.
   An old `fromdust.toml` is copied on the first start.
   The launcher starts a new file with `;` comments, which TOML does not know: the program turns them into `#`.
-- **Background**: `src/fromdust_launcher_art.cpp` takes a picture of the title screen the first time it is up
-  (the text is left out for a moment) and saves it as `user/launcher/background.jpg`. No picture of the game ships.
+- **Pictures**: `src/fromdust_launcher_art.cpp` makes `user/launcher/background.jpg` (the key art) and `logo.png` from the
+  player's own copy, in the setup and, when they are missing, at the game's start. They are textures in
+  `data/BinX360/Gen_Common.lin.bf`, found by offset and checked by checksum. Another version of the game gets none, and the
+  launcher keeps a plain look. No picture of the game ships.
+- **F1** has the launcher's look: `src/fromdust_menu_look.h` holds the palette that the launcher makes from `[theme]`. Change
+  both together. The Discord and Buy me a coffee buttons are in `src/fromdust_menu_links.cpp`, with the launcher's addresses.
 - **Return**: `src/fromdust_launcher.cpp`. A waiting launcher gets the file named in `RECOMP_HUB_RETURN`; otherwise
   `launcher.exe --show-hub` starts.
 

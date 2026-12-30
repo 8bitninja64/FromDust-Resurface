@@ -24,8 +24,10 @@ No game files or generated code are in this repository. You need your own copy o
 
 Choose **Recomp Settings** in the main menu or the pause menu (it takes the place of Leaderboards, which
 needs Xbox LIVE). It is part of the game's own menus: pick a category ("..." means that the
-list goes on), then change a value with A or left/right; B goes back. **F1** opens the same settings in an overlay at any time; Esc, B or F1 closes
-it (the hotkey is `ui.bind.recomp`), and the game gets no input while it is open.
+list goes on), then change a value with A or left/right; B goes back. **F1** opens the same settings at any
+time in a menu that looks like the launcher, with its Discord and Buy me a coffee buttons: LB/RB change the section, A selects,
+B goes back, Esc, Start or F1 closes it (the hotkey is `ui.bind.recomp`). The menu always uses the controller's own buttons,
+whatever actions are on them, and the game gets no input while it is open.
 
 Both change the options while the game runs and save them to `FromDust.ini`, which the launcher changes too: frame rate, aspect ratio,
 internal resolution (after a restart), antialiasing, texture filtering, V-sync, fullscreen, the graphics

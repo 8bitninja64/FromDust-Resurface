@@ -6,6 +6,7 @@
 #include "fromdust_setup.h"
 
 #include "fromdust_code.h"
+#include "fromdust_launcher_art.h"
 
 #include <windows.h>
 
@@ -277,6 +278,8 @@ int Prepare(const fs::path& chosen) {
   const fs::path game = FindGame(chosen);
   if (game.empty())
     return WrongInput("From Dust for Xbox 360 was not found there. Choose the folder that holds the game's package.");
+  // The launcher shows them as soon as this step is done. It works without them.
+  if (!fromdust_art::Make(game)) Say("The launcher's pictures could not be made from this copy.");
   if (fromdust_code::Ready()) {
     RememberGame(game);
     RemoveWork(fromdust_code::CodeFolder() / "work");

@@ -140,17 +140,6 @@ void UpdateAspect(std::string& presented) {
   }
 }
 
-void* FindWindowHandle() {
-  int count = 0;
-  void* handle = nullptr;
-  if (SDL_Window** windows = SDL_GetWindows(&count)) {
-    if (count > 0)
-      handle = SDL_GetPointerProperty(SDL_GetWindowProperties(windows[0]), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
-    SDL_free(windows);
-  }
-  return handle;
-}
-
 void ControlClock(std::stop_token stop) {
   const FromdustSettings& settings = GetFromdustSettings();
   const auto start = std::chrono::steady_clock::now();
@@ -285,7 +274,7 @@ class FromdustApp : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     StartFromdustSaves();
     if (!clock_control_.joinable()) clock_control_ = std::jthread(ControlClock);
-    if (!launcher_art_.joinable()) launcher_art_ = std::jthread(MakeLauncherPicture, FindWindowHandle);
+    if (!launcher_art_.joinable()) launcher_art_ = std::jthread([game = game_] { fromdust_art::Make(game); });
     if (const char* path = std::getenv("FROMDUST_FPS_LOG"); path && *path && !fps_log_.joinable())
       fps_log_ = std::jthread(LogFrameRate, std::string(path));
     if (const char* path = std::getenv("FROMDUST_FPS_FILE"); path && *path && g_registry && !fps_file_.joinable())

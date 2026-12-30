@@ -1,6 +1,13 @@
+// The game's pictures for the launcher and the F1 menu.
 #pragma once
 
-#include <stop_token>
+#include <filesystem>
 
-// Runs on a thread of its own; returns at once when the picture is there. `find_window` gives the HWND.
-void MakeLauncherPicture(std::stop_token stop, void* (*find_window)());
+namespace fromdust_art {
+
+std::filesystem::path Folder();  // <data folder>/launcher
+// Makes the pictures that are missing from the player's copy (as FindGame returns it). Without them
+// the launcher and the menu keep a plain look, so a failure is only told by the return value.
+bool Make(const std::filesystem::path& game);
+
+}  // namespace fromdust_art

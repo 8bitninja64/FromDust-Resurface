@@ -168,14 +168,16 @@ bool SDLCALL ShareButton(void*, SDL_Event* event) {
 
 bool CapturingPad();
 
+std::atomic<bool> g_menu_open{false};
+
 void ApplyPads() {
   static std::map<std::string, std::string> originals;  // by controller model
   static std::map<SDL_JoystickID, Layout> applied;
   if (!SDL_WasInit(SDL_INIT_GAMEPAD)) return;
   static const bool watching = SDL_AddEventWatch(ShareButton, nullptr);
   (void)watching;
-  // A capture wants the buttons as they are on the controller, also those without an action.
-  const Layout layout = CapturingPad() ? kOriginal : Wanted();
+  // A capture and the F1 menu want the buttons as they are on the controller, also those without an action.
+  const Layout layout = CapturingPad() || g_menu_open.load() ? kOriginal : Wanted();
   g_layout = layout;
   int count = 0;
   SDL_JoystickID* ids = SDL_GetGamepads(&count);
@@ -367,3 +369,5 @@ void TickFromdustRemap() {
     Step();
   });
 }
+
+void SetFromdustMenuOpen(bool open) { g_menu_open.store(open); }

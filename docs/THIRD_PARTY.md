@@ -7,5 +7,6 @@
 | `setup/zig.zip` | The unmodified Zig 0.17.1 release (https://ziglang.org), used once to compile the game's code | MIT, `zig.txt`; the licences of mingw-w64, libc++, musl, glibc and others are inside the archive |
 | `launcher.exe` | Recomp Hub 0.4.0, unmodified (https://github.com/8bitninja64/recomp-hub) | GPL-3.0-or-later, `LICENSE-launcher.txt`, `THIRD_PARTY_NOTICES.txt` |
 | `msvcp140*.dll`, `vcruntime140*.dll` | Microsoft Visual C++ runtime | Microsoft's redistribution terms |
+| The mug on F1's "Buy me a coffee" button, built into `FromDust.exe` | Ko-fi's animated "Rainbow mug" (https://ko-fi.com) | Belongs to Ko-fi; Ko-fi's terms for its brand material apply. Projects that reuse this code should remove it (`assets/ko-fi`) |
 
 From Dust is a game by Ubisoft. Nothing of it is in a release.

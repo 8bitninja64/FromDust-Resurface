@@ -12,9 +12,20 @@ if (NOT TARGET SDL3::SDL3)
   find_package(SDL3 CONFIG REQUIRED)
 endif ()
 
+# The F1 menu's "Buy me a coffee" mug (assets/ko-fi/README.md), built into the program.
+set(FROMDUST_MUG "${CMAKE_SOURCE_DIR}/assets/ko-fi/rainbow-mug.png")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FROMDUST_MUG}")
+file(READ "${FROMDUST_MUG}" FROMDUST_MUG_BYTES HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," FROMDUST_MUG_BYTES "${FROMDUST_MUG_BYTES}")
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/coffee_mug.cpp" @ONLY CONTENT [[#include <cstddef>
+extern const unsigned char kCoffeeMugPng[] = {@FROMDUST_MUG_BYTES@};
+extern const size_t kCoffeeMugPngSize = sizeof(kCoffeeMugPng);
+]])
+
 add_executable(fromdust WIN32
   src/main.cpp src/fromdust_code.cpp src/fromdust_setup.cpp src/fromdust_launcher.cpp src/fromdust_launcher_art.cpp src/fromdust_links.cpp
-  src/fromdust_menu.cpp src/fromdust_saves.cpp src/fromdust_remap.cpp
+  src/fromdust_menu.cpp src/fromdust_menu_links.cpp src/fromdust_pad_picture.cpp ${CMAKE_BINARY_DIR}/coffee_mug.cpp
+  src/fromdust_saves.cpp src/fromdust_remap.cpp
   # hooks in the game's executable
   src/fromdust_hooks.cpp src/fromdust_mouse.cpp src/fromdust_shadows.cpp src/fromdust_menu_entry.cpp
   src/fromdust_audio.cpp

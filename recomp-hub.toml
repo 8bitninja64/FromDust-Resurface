@@ -47,9 +47,10 @@ done = ["{data}/code/ready.txt"]
 # Again after an update that brings other setup files; it returns at once when nothing changed.
 stamp = ["{game_dir}/setup/setup-id.txt", "{game_dir}/setup/fromdust_links.h", "{game_dir}/setup/module/module_glue.cpp"]
 
-# Taken from the player's own title screen the first time it is up (src/fromdust_launcher_art.cpp).
+# Made in the setup above from the player's own copy (src/fromdust_launcher_art.cpp).
 [artwork.prepared]
 background = "{data}/launcher/background.jpg"
+logo = "{data}/launcher/logo.png"
 
 # The night sky and the bone white of the title screen.
 [theme]
