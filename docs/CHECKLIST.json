@@ -2228,6 +2228,17 @@
           "log": "",
           "limits": "no full playthrough",
           "by": "claude"
+        },
+        {
+          "platform": "windows",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "023acad",
+          "how": "CORRECTION of the entry before, whose 60 fps was the map menu: Map 3 again, pictures checked",
+          "result": "defaults 58-60 fps on D3D12 and Vulkan; 2x 54-60; 120 target 68-87; 2x with 120 target and FXAA 46-65 (card at 87 C)",
+          "log": "",
+          "limits": "no full playthrough",
+          "by": "claude"
         }
       ]
     },
@@ -2261,6 +2272,17 @@
           "result": "starts on Ubuntu 24.04 and 26.04, Debian 13, Fedora, Arch, openSUSE; refuses on Ubuntu 22.04 and Debian 12 (glibc)",
           "log": "",
           "limits": "",
+          "by": "claude"
+        },
+        {
+          "platform": "linux",
+          "level": "runtime",
+          "date": "2026-12-30",
+          "commit": "023acad",
+          "how": "FromDust-linux-x64.tar.xz in Ubuntu 26.04 (WSL2), llvmpipe, virtual controller",
+          "result": "title, menus, saved profile, Map 3 with its opening scene; ends on a stop request",
+          "log": "",
+          "limits": "1-3 fps software rendering with holes in rocks and people, cause unknown; the same Vulkan renderer has none on NVIDIA and Intel; no real GPU on Linux",
           "by": "claude"
         }
       ]

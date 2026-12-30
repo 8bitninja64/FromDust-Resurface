@@ -39,14 +39,14 @@ the launcher ALSA and fontconfig (`libasound2t64 libfontconfig1` on Ubuntu and D
 ## Status
 
 - The whole game runs: title, menus, cinematics and all 13 maps. Checked against the console's picture in an emulator.
-- 60 fps by default with the console's game speed, water and lava included; 30 to 240 can be chosen (about 113 fps is
-  reached at 120 on an RTX 3070 laptop). Resolution 2x holds 60 fps there.
+- 60 fps by default with the console's game speed, water and lava included; 30 to 240 can be chosen. On an RTX 3070 laptop
+  60 fps is held at the original resolution, 2x gives 54 to 60, and the 120 target 70 to 115 depending on the map.
 
 Known limits:
 
 - Nobody has reported a full playthrough from the first map to the end yet.
-- The Linux version is new. It was tested without a real graphics card, so speed and drivers are the open question:
-  reports are welcome.
+- The Linux version is new. It was tested with a software renderer only, which leaves holes in rocks and people; the same
+  renderer on NVIDIA and Intel cards in Windows does not. Speed and AMD drivers are the open question: reports are welcome.
 - Upscaling (FSR), HDR and texture packs are Windows only for now.
 - Other versions of From Dust (PC, PlayStation 3) cannot be used.
 
@@ -176,7 +176,7 @@ Put these on the command line (`--fromdust.fps=120`) or in `FromDust.ini` under 
 | `fromdust.subwoofer_bass` | `1` | Bass sent to the subwoofer, 0 (original) to 2. |
 | `apu.center` / `apu.surround` | `1` | Level of the center and the rear speakers, 0 to 2. |
 | `fromdust.pad_a` ... `pad_dpad_right` | itself | The button that acts as this one: `a b x y lb rb lt rt back start ls rs dpad_up dpad_down dpad_left dpad_right`. An older `pad_buttons` is taken over. |
-| `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x holds 60 fps on an RTX 3070 laptop). |
+| `gpu.resolution_scale_x` / `_y` | `1` | Internal resolution scale, 1 to 8 (2x gives 54 to 60 fps on an RTX 3070 laptop). |
 | `gpu.anisotropic_override` | `5` (16x) | Texture filtering; this build sets 16x instead of the SDK's 4x. |
 | `gpu.xenos.swap_post_effect` | `none` | `fxaa` or `fxaa_extreme` for post-process antialiasing. |
 
